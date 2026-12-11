@@ -1,35 +1,18 @@
-# Credenciais e configuração local
-.env
-.env.*
+/node_modules/
+/.next/
+/out/
+/src/generated/
+*.tsbuildinfo
+next-env.d.ts
+.env*
 !.env.example
-*.pem
-*.key
+/public/uploads/*
+/.data/
+npm-debug.log*
 
-# Dependências e saídas geradas
-node_modules/
-.local-tools/
-dist/
-build/
-coverage/
-.next/
-.cache/
-
-# Dados privados de execução; usar exemplos fictícios separados
-/data/*
-!/data/gestor.sqlite
-/uploads/
-/backups/
+# Local database and backup artifacts
 *.sqlite
-!/data/gestor.sqlite
 *.sqlite3
 *.db
-*.db-wal
-*.db-shm
-*.sqlite-wal
-*.sqlite-shm
-*.lock*
-*.log
-
-# Arquivos do sistema
-.DS_Store
-Thumbs.db
+*.dump
+/backups/

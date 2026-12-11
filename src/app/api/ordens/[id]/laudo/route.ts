@@ -1,0 +1,84 @@
+import { createElement } from "react";
+import { renderToBuffer } from "@react-pdf/renderer";
+import sharp from "sharp";
+import { auth } from "@/auth";
+import { getDatabase } from "@/lib/db";
+import { accountIdentity, getAccountNames } from "@/lib/novabase-catalog";
+import { getTicket } from "@/lib/ticket-queries";
+import { managesTickets } from "@/lib/ticket-policy";
+import { mediaStorage, parseMediaKey } from "@/lib/storage";
+import { ticketId } from "@/lib/ticket-validation";
+import { categories, paymentDocuments, propertyAddress, responsibilities, urgencies } from "@/lib/tickets";
+import { LaudoDocument, type LaudoData, type LaudoPhoto } from "@/lib/laudo";
+
+export const runtime = "nodejs";
+const maxPhotosPerStage = 8;
+
+async function reportPhoto(url: string, stage: LaudoPhoto["stage"]): Promise<LaudoPhoto | null> {
+  const key = url.startsWith("/api/anexos/") ? url.split("/").at(-1) : undefined;
+  if (!key || parseMediaKey(key)?.type !== "IMAGE") return null;
+
+  try {
+    const size = await mediaStorage.size(key);
+    if (!size || size > 10 * 1024 * 1024) return null;
+    const source = await new Response(mediaStorage.read(key)).arrayBuffer();
+    const src = await sharp(source, { limitInputPixels: 40_000_000 })
+      .autoOrient().resize({ width: 960, height: 720, fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();
+    return { src, stage };
+  } catch {
+    return null;
+  }
+}
+
+export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+  const notFound = () => new Response("Laudo indisponível.", { status: 404, headers: { "Cache-Control": "no-store" } });
+  const id = ticketId.safeParse((await params).id);
+  if (!id.success) return notFound();
+  const session = await auth();
+  if (!session?.user || session.user.role === "PRESTADOR") return notFound();
+
+  const ticket = await getTicket(session.user, id.data);
+  if (!ticket || ticket.status !== "FINALIZADO") return notFound();
+
+  const approved = await getDatabase().quote.findFirst({
+    where: { ticketId: ticket.id, status: "APROVADO" },
+    orderBy: [{ approvedAt: "desc" }, { id: "desc" }], include: { provider: { select: accountIdentity } },
+  });
+  const nameOf = await getAccountNames(approved ? [approved.provider] : []);
+  const before = ticket.media.filter(({ fileType, stage }) => fileType === "IMAGE" && stage === "EXECUCAO_ANTES");
+  const after = ticket.media.filter(({ fileType, stage }) => fileType === "IMAGE" && stage === "EXECUCAO_DEPOIS");
+  const photos = (await Promise.all([
+    ...before.slice(0, maxPhotosPerStage).map(({ url }) => reportPhoto(url, "Antes")),
+    ...after.slice(0, maxPhotosPerStage).map(({ url }) => reportPhoto(url, "Depois")),
+  ])).filter((value) => value !== null);
+
+  const data: LaudoData = {
+    protocol: ticket.protocol, propertyCode: ticket.property.code,
+    address: propertyAddress(ticket.property.address, ticket.property.city, ticket.property.state),
+    category: categories[ticket.category], urgency: urgencies[ticket.urgency], description: ticket.description,
+    requester: ticket.requester.name, createdAt: ticket.createdAt, finalizedAt: ticket.finalizedAt,
+    scheduledStartAt: ticket.scheduledStartAt ?? ticket.scheduledAt, scheduledEndAt: ticket.scheduledEndAt ?? ticket.scheduledAt,
+    paymentPayer: ticket.paymentPayer ? responsibilities[ticket.paymentPayer] : "A definir",
+    paymentDocument: ticket.paymentDocument ? paymentDocuments[ticket.paymentDocument] : "A definir",
+    paymentPaidAt: ticket.paymentPaidAt,
+    responsibility: ticket.responsibility ? responsibilities[ticket.responsibility] : "A definir",
+    quote: approved ? {
+      provider: nameOf(approved.provider).name, description: approved.description,
+      labor: Number(approved.laborCost), material: Number(approved.materialCost), total: Number(approved.totalCost),
+      estimatedDays: approved.estimatedDays, warrantyDays: approved.warrantyDays,
+      approvedAt: approved.approvedAt, approvedBy: approved.approvedBy,
+      ip: managesTickets(session.user) ? approved.approvalIp : null,
+    } : null,
+    logs: ticket.logs.filter((log) => !log.isInternal).reverse().map((log) => ({
+      action: log.action, details: log.details, date: log.createdAt, author: log.user?.name ?? null,
+    })),
+    photos, omittedPhotos: before.length + after.length - photos.length,
+  };
+  const pdf = await renderToBuffer(createElement(LaudoDocument, { data }) as Parameters<typeof renderToBuffer>[0]);
+  const filename = `laudo-${ticket.protocol.replace(/[^a-zA-Z0-9_-]/g, "-")}.pdf`;
+  return new Response(new Uint8Array(pdf), { headers: {
+    "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename}"`,
+    "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+  } });
+}

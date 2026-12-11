@@ -1,0 +1,3 @@
+ALTER TABLE "User"
+    ALTER COLUMN "phone" DROP NOT NULL,
+    ALTER COLUMN "document" DROP NOT NULL;

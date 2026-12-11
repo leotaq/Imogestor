@@ -1,66 +1,56 @@
-# Gestor Imob
+# Novo Gestor
 
-SaaS de gestão imobiliária, com vistorias como primeira etapa.
+Sistema de gestão de manutenção imobiliária com Next.js, Prisma e Auth.js. O aplicativo usa o PostgreSQL do projeto Supabase `novabase`.
 
-**Pasta oficial do projeto:** `E:\Novos projetos\Gestor_imob`.
+## Executar
 
-## Estado atual
+Com Node.js 24 e o arquivo `.env` configurado, execute:
 
-Versão local com autenticação por sessão e persistência SQLite. O login aceita usuário ou e-mail. A cópia local atual contém 417 imóveis reais, nove pessoas ativas da equipe e 859 vistorias com 3.154 eventos de situação; 682 têm horário de início agendado. Os dados foram carregados para consulta local em 31/10/2026; não há integração ao vivo com Supabase. Usuários importados têm identificadores locais, sem e-mail real no cadastro de origem, e papel interno `staff`. Vistorias e solicitações internas de confecção de contratos estão no escopo atual; manutenção continua como protótipo local. A versão não está pronta para produção.
+```sh
+npm ci
+npm run dev
+```
 
-## Abrir no computador
+Abra [a tela de entrada](http://localhost:3000/entrar). O servidor usa `NOVABASE_DATABASE_URL` com a credencial de aplicação do PostgreSQL e verificação TLS. Use a URI de sessão com `sslmode=verify-full` e a CA da Supabase configurada em `sslrootcert`. Também são necessários `AUTH_URL` e `AUTH_SECRET`. [Configuração de TLS do Supabase](https://supabase.com/docs/guides/platform/ssl-enforcement)
 
-Requer Node.js 24, já disponível no ambiente de desenvolvimento. Não há dependências externas para instalar.
+## Cadastros e acessos
 
-1. Abra `Iniciar_Gestor_Imob.cmd` ou execute `npm.cmd start` nesta pasta.
-2. Acesse `http://127.0.0.1:4173` no navegador.
-3. Entre com o usuário leonardo e a senha já cadastrada para essa conta.
-4. Para encerrar, use Ctrl+C no terminal do servidor.
+- O seletor de imóveis consulta `public.properties` no momento da busca, pelo código SAMI ou pelo endereço. Na abertura da ordem, administradores e gestores podem cadastrar ou editar imóveis; as mudanças são feitas no catálogo compartilhado e aparecem no outro projeto que usa o `novabase`. A ordem guarda o UUID de origem.
+- A tela `/equipe` consulta `public.people` em tempo real. Essa tabela registra a equipe e os vistoriadores. O perfil do Novo Gestor é atribuído quando o acesso é habilitado.
+- O Auth.js mantém a identificação de acesso, o perfil, o hash da senha e o vínculo da pessoa no schema `novo_gestor`. Prestadores novos usam o WhatsApp com DDD e a senha. Contas cadastradas com e-mail continuam entrando por e-mail. A sessão consulta o nome e a atividade de uma pessoa vinculada em `public.people`. Desativar a pessoa na origem revoga o acesso vinculado.
+- A abertura autenticada a partir da carteira de imóveis está disponível para administradores e gestores. Cada ordem registra o nome, o WhatsApp e o vínculo declarado (inquilino ou proprietário) de quem relatou o problema; isso não altera o cadastro de pessoas do novabase.
 
-Na base local carregada, leonardo é a conta de Gestão; use a senha já cadastrada para essa conta. O atalho de demonstração foi removido e as três contas de demonstração da organização com os dados importados foram inativadas. Seus registros permanecem no histórico. Os dados e arquivos ficam neste computador; nada é enviado a serviço externo. Trate data/gestor.sqlite e backups como privados.
+Para habilitar um acesso, defina `NOVO_GESTOR_PASSWORD` no terminal com uma senha inicial individual de 4 a 128 caracteres. O UUID é obrigatório para contas vinculadas à equipe.
 
-## O que já funciona
+```sh
+npm run acesso:habilitar -- email@imobiliaria.example GESTOR UUID_DA_PESSOA
+```
 
-- Visão geral, lista com busca e filtros, cadastro e triagem de chamados.
-- Cadastro de imóveis para vistoria com código SAMI, rua, número, complemento, bairro e cidade; consulta ao histórico do imóvel.
-- Notas por público, mantidas como registros internos sem envio externo.
-- Orçamentos por versão, registro de resposta externa e invalidação de autorização para novo escopo.
-- OS de diagnóstico antes da proposta ou execução vinculada ao orçamento aprovado; agenda e conclusão.
-- Custos, pagamentos externos parciais, histórico de eventos e exportação CSV.
-- Anexos privados e controles de organização/papel na API.
-- Pedidos de vistoria com imóvel, tipo, solicitante, prazo, vistoriador, duração prevista, agendamento, status e histórico; Kanban prioritário por padrão (situação Nova em destaque), lista opcional e agenda mensal de itens em aberto. Horários não se sobrepõem por vistoriador, propostas aguardam aceite e respeitam 08:00–11:00 e 13:00–18:00. A primeira conclusão avisa internamente a pessoa solicitante e oferece uma mensagem de WhatsApp para revisão manual; nada é enviado automaticamente.
-- Solicitações internas de confecção de contratos de ocupação, aditivos ou outro motivo, vinculadas ao mesmo imóvel das vistorias; data da solicitação automática, prazo, informações adicionais, justificativa de atraso e envio à gestora com registro de data/hora. Alertas de prazo vencido aparecem no painel; o envio cria um aviso interno para quem solicitou.
-- Painel local de equipe, restrito à Gestão: criar/editar contas, atribuir cargo/nomenclatura (Gestora, Gerente, Atendente, Assistente ou Vistoriador) separadamente do acesso, definir senha e ativar/inativar usuários. Acesso permanece nos perfis Gestão, Atendimento e Financeiro.
-- No formulário de pedido, a equipe pode cadastrar um imóvel novo sem interromper o pedido. O código SAMI digitado é mantido no cadastro e no histórico da vistoria.
+Para habilitar um prestador vinculado pelo comando, informe o WhatsApp no primeiro argumento e o perfil `PRESTADOR`. A [tela da equipe](http://localhost:3000/equipe) permite cadastrar prestadores diretamente com nome, WhatsApp e senha.
 
-Consulte [o estado exato e as limitações](docs/ESTADO-IMPLEMENTACAO.md). Checklist, laudo, fotos da vistoria, portal externo e conexão ao Supabase ainda não foram implementados. O módulo de contratos controla pedidos e encaminhamento; não gera minuta jurídica nem coleta assinatura.
+## Persistência
 
-## Verificação e backup
+As ordens, credenciais de acesso e metadados de anexos ficam no schema privado `novo_gestor` do mesmo banco. O papel de execução lê colunas específicas de `public.properties` e `public.people`; em `public.properties`, também pode inserir e atualizar apenas as colunas do endereço e código SAMI. Não pode apagar imóveis nem alterar as demais colunas do catálogo. Os contatos do solicitante são mostrados à gestão e ao prestador atribuído depois da aprovação; prestadores convidados para cotação não os veem.
 
-Execute `npm.cmd test` para os testes de regras, HTTP e recuperação. Encerre o servidor antes de executar `npm.cmd run backup`: ele cria uma pasta nova em `backups/`, incluindo banco, anexos e manifesto de hashes, sem sobrescrever cópias anteriores. Procedimento de recuperação e estrutura técnica: [arquitetura local](docs/ARQUITETURA-LOCAL.md).
+As migrações SQL em `prisma/migrations` descrevem a estrutura do Prisma. O schema no Supabase foi provisionado pela ferramenta de migração do Supabase, com essa estrutura e grants específicos. Aplique mudanças futuras no schema `novo_gestor` pela mesma ferramenta e compare com o Prisma. O papel usado pelo aplicativo tem acesso de dados, e a conexão administrativa para inspeção do Prisma fica em `NOVABASE_MIGRATION_URL`.
 
-## Escopo
+Fotos e vídeos são servidos pela rota autenticada `/api/anexos/[key]`. Os binários ficam em `public/uploads` no modo de desenvolvimento e em `.data/uploads` no servidor de produção por padrão. Use `UPLOAD_DIR` para escolher uma pasta persistente.
 
-1. Prioridade atual: pedidos, agendamento e acompanhamento interno das vistorias, além do fluxo de solicitação e confecção interna de contratos.
-2. Depois: conectar os módulos aos dados reais, com identidade e autorização próprias, e completar checklist/laudo conforme a operação.
-3. Em etapa posterior: pedidos de manutenção e, depois, portal do inquilino sem login.
+## Abertura, cotação e laudo
 
-## Documentos
+- `/abrir-chamado` aceita código SAMI, CPF com formato e dígitos válidos, descrição, contato e anexos. O chamado recebe protocolo e entra em triagem para conferência do vínculo. O sistema registra somente os quatro últimos dígitos do CPF em nota interna.
+- A gestão habilita prestadores em `/equipe`, gera convites na seção Orçamentos e seleciona as propostas que vão para aprovação. A lista da ordem oferece links individuais para copiar ou abrir no WhatsApp. O Kanban do prestador mostra cotações abertas, a própria proposta aguardando aprovação e, após o aceite, somente a ordem atribuída a ele nas etapas de agendamento, execução, término e pagamento.
+- O link `/aprovar/[token]` pode ser copiado e compartilhado com o aprovador. Expira em sete dias. A geração de um novo link encerra o anterior. Ao aprovar, a pessoa define o início e o término do serviço, quem paga (proprietário, inquilino ou condomínio) e se precisa de nota fiscal ou recibo. O prazo SLA aparece para orientar a escolha. O aceite registra data, nome informado e IP quando identificado. Se todas as propostas forem recusadas, a ordem volta para cotação. Configure `PUBLIC_APP_URL` com a URL externa da instância para links enviados fora do computador local.
+- Depois do término do serviço, o solicitante da ordem ou o prestador atribuído pode confirmar o pagamento ou devolvê-lo a pendente. A ordem só passa a finalizada quando o pagamento é confirmado; a data de finalização inicia o prazo da garantia.
+- A ficha em `/imoveis/[id]` reúne ordens, valores aprovados e garantias vigentes. O custo exclui ordens canceladas.
+- A rota `/api/ordens/[id]/laudo` libera o PDF para perfis autorizados quando a ordem está finalizada. O laudo traz ocorrência, orçamento, aceite, linha do tempo visível e fotos antes/depois.
 
-- [Contexto para continuar o projeto](CONTEXTO.md).
-- [Inventário comparativo de sete plataformas, com fontes e limites](docs/01-inventario-comparativo.md).
-- [Backlog de 32 itens, critérios de aceite e arquitetura proposta](docs/02-backlog-e-arquitetura.md).
-- [Decisões, propostas e pendências](docs/DECISOES.md).
-- [Regras para agentes e colaboradores](AGENTS.md).
+Se houver proxy na implantação, configure `TRUSTED_CLIENT_IP_HEADER` com o cabeçalho que o proxy sobrescreve com o IP real. A abertura pública limita tentativas por origem.
 
-## Primeiro ciclo de desenvolvimento
+## Verificação
 
-Base local: Node.js 24, SQLite e interface HTML/CSS/JavaScript. Além das contas fictícias, há nove contas locais da equipe, com nome de usuário gerado e senha inicial definida pelo usuário; as senhas ficam somente como hash com salt. O cadastro de origem não contém e-mails, por isso os e-mails dessas contas são endereços locais sintéticos e não recebem mensagens. A cópia contém 417 imóveis e 859 vistorias reais, com eventos de situação; 74 imóveis históricos sem correspondência atual ficam arquivados e fora dos cadastros selecionáveis. Checklists e as 10 atribuições de marketing ainda não são exibidos. O Supabase compartilhado não foi alterado nem integrado ao vivo. Conexão de produção depende de identidade da equipe e autorização por imobiliária.
-
-O backlog distingue P0 (painel interno), P1 (portal e colaboração) e P2 (escala e automações). Usar as dependências e critérios de aceite para guiar a construção, sem implementar todo o backlog de uma vez.
-
-## Referências e procedência
-
-Os documentos de pesquisa foram copiados dos arquivos entregues na conversa de planejamento; o manifesto em `docs/PROVENIENCIA.json` registra origem e SHA-256. Fontes externas continuam sujeitas a mudança. Funcionalidades anunciadas ou documentadas não equivalem a teste de operação autenticada.
-
-O projeto tem desenho e implementação próprios. Não copiar código, imagens, textos ou interfaces dos fornecedores analisados.
+```sh
+npm run lint
+npm run typecheck
+npm run build
+```

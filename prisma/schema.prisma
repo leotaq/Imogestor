@@ -1,0 +1,254 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  GESTOR
+  SOLICITANTE
+  PROPRIETARIO
+  PRESTADOR
+}
+
+enum PropertyType {
+  RESIDENCIAL
+  COMERCIAL
+}
+
+enum TicketCategory {
+  HIDRAULICA
+  ELETRICA
+  PINTURA
+  ESTRUTURAL
+  ELETRODOMESTICOS
+  OUTROS
+}
+
+enum Urgency {
+  BAIXA
+  MEDIA
+  ALTA
+  EMERGENCIAL
+}
+
+enum Responsibility {
+  PROPRIETARIO
+  INQUILINO
+  CONDOMINIO
+}
+
+enum RequesterType {
+  PROPRIETARIO
+  INQUILINO
+}
+
+enum PaymentDocument {
+  SEM_DOCUMENTO
+  NOTA_FISCAL
+  RECIBO
+}
+
+enum TicketStatus {
+  NOVO_CHAMADO
+  EM_COTACAO
+  AGUARDANDO_APROVACAO
+  APROVADO_AGENDAMENTO
+  EM_EXECUCAO
+  CONCLUIDO_VALIDACAO
+  FINALIZADO
+  CANCELADO
+}
+
+enum QuoteStatus {
+  PENDENTE
+  ENVIADO_PROPRIETARIO
+  APROVADO
+  RECUSADO
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
+enum MediaStage {
+  ABERTURA
+  ORCAMENTO
+  EXECUCAO_ANTES
+  EXECUCAO_DEPOIS
+}
+
+model User {
+  id           String           @id @default(cuid())
+  sourcePersonId String?         @unique @db.Uuid
+  name         String
+  email        String?          @unique
+  phone        String?
+  document     String?          @unique
+  passwordHash String
+  role         Role
+  specialties  TicketCategory[] @default([])
+  active       Boolean          @default(true)
+
+  ownedProperties  Property[]    @relation("PropertyOwner")
+  rentedProperties Property[]    @relation("PropertyTenant")
+  requestedTickets Ticket[]      @relation("TicketRequester")
+  assignedTickets  Ticket[]      @relation("TicketAssignedProvider")
+  quotes           Quote[]
+  quoteInvites     QuoteInvite[]
+  media            TicketMedia[]
+  logs             TicketLog[]
+}
+
+model Property {
+  id           String       @id @default(cuid())
+  code         String       @unique
+  title        String
+  address      String
+  neighborhood String
+  city         String
+  state        String       @db.Char(2)
+  zipCode      String
+  type         PropertyType
+  ownerId      String
+  tenantId     String?
+
+  owner   User     @relation("PropertyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  tenant  User?    @relation("PropertyTenant", fields: [tenantId], references: [id], onDelete: SetNull)
+  tickets Ticket[]
+
+  @@index([ownerId])
+  @@index([tenantId])
+}
+
+model Ticket {
+  id                 String         @id @default(cuid())
+  protocol           String         @unique
+  propertyId         String?
+  sourcePropertyId   String?        @db.Uuid
+  requesterId        String?
+  requesterName      String?
+  requesterContact   String?
+  requesterType      RequesterType?
+  assignedProviderId String?
+  category           TicketCategory
+  urgency            Urgency
+  responsibility     Responsibility?
+  description        String         @db.Text
+  status             TicketStatus   @default(NOVO_CHAMADO)
+  slaDeadline        DateTime
+  // Campo legado preservado para ordens anteriores; novas agendas usam o intervalo abaixo.
+  scheduledAt        DateTime?
+  scheduledStartAt   DateTime?
+  scheduledEndAt     DateTime?
+  paymentPayer       Responsibility?
+  paymentDocument    PaymentDocument?
+  paymentPaidAt      DateTime?
+  approvalToken      String?        @unique
+  approvalExpiresAt  DateTime?
+  approvalRecipient  String?
+  finalizedAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  property         Property?     @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  requester        User?         @relation("TicketRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  assignedProvider User?         @relation("TicketAssignedProvider", fields: [assignedProviderId], references: [id], onDelete: SetNull)
+  quotes           Quote[]
+  quoteInvites     QuoteInvite[]
+  media            TicketMedia[]
+  logs             TicketLog[]
+
+  @@index([propertyId, createdAt])
+  @@index([sourcePropertyId, createdAt])
+  @@index([requesterId])
+  @@index([assignedProviderId])
+  @@index([status, slaDeadline])
+}
+
+model QuoteInvite {
+  invitationId String @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketId   String
+  providerId String
+  createdAt  DateTime @default(now())
+
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  provider User   @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  @@id([ticketId, providerId])
+  @@index([providerId])
+}
+
+model PublicIntakeLimit {
+  key       String @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model TicketSequence {
+  year  Int @id
+  value Int
+}
+
+model Quote {
+  id            String      @id @default(cuid())
+  ticketId      String
+  providerId    String
+  laborCost     Decimal     @db.Decimal(12, 2)
+  materialCost  Decimal     @db.Decimal(12, 2)
+  totalCost     Decimal     @db.Decimal(12, 2)
+  estimatedDays Int
+  warrantyDays  Int
+  description   String      @db.Text
+  status        QuoteStatus @default(PENDENTE)
+  approvedAt    DateTime?
+  approvalIp    String?     @db.Inet
+  approvedBy    String?
+
+  ticket   Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  provider User   @relation(fields: [providerId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, status])
+  @@index([providerId])
+  @@index([status, approvedAt])
+}
+
+model TicketMedia {
+  id           String     @id @default(cuid())
+  ticketId     String
+  url          String     @db.Text
+  fileType     MediaType
+  stage        MediaStage
+  uploadedById String?
+
+  ticket     Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  uploadedBy User?  @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, stage])
+  @@index([uploadedById])
+}
+
+model TicketLog {
+  id         String   @id @default(cuid())
+  ticketId   String
+  userId     String?
+  action     String
+  details    String   @db.Text
+  isInternal Boolean  @default(false)
+  ipAddress  String?  @db.Inet
+  createdAt  DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@index([userId])
+}
