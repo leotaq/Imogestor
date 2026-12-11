@@ -18,7 +18,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ token: str
 
   const size = await mediaStorage.size(key).catch(() => 0);
   if (!size) return notFound();
-  return new Response(mediaStorage.read(key), { headers: {
+  return new Response(await mediaStorage.read(key), { headers: {
     "Content-Type": media.mime, "Content-Length": String(size), "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
   } });

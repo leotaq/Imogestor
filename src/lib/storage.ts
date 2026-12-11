@@ -5,6 +5,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { fileTypeFromBuffer } from "file-type";
 import type { MediaType } from "@/generated/prisma/enums";
+import { getDatabase } from "@/lib/db";
 
 const mediaTypes = {
   jpg: { mime: "image/jpeg", type: "IMAGE" },
@@ -39,15 +40,24 @@ function localPath(key: string) {
   return path.resolve(root, key);
 }
 
+function usesDatabaseStorage() {
+  return process.env.VERCEL === "1" || (process.env.NODE_ENV === "production" && !process.env.UPLOAD_DIR);
+}
+
 export interface MediaStorage {
   put(key: string, bytes: Uint8Array): Promise<void>;
   remove(key: string): Promise<void>;
   size(key: string): Promise<number>;
-  read(key: string, range?: { start: number; end: number }): ReadableStream<Uint8Array>;
+  read(key: string, range?: { start: number; end: number }): Promise<ReadableStream<Uint8Array>>;
 }
 
 export const mediaStorage: MediaStorage = {
   async put(key, bytes) {
+    if (!parseMediaKey(key)) throw new Error("Identificador de anexo inválido.");
+    if (usesDatabaseStorage()) {
+      await getDatabase().mediaBlob.create({ data: { key, data: Buffer.from(bytes) } });
+      return;
+    }
     const filePath = localPath(key);
     await mkdir(path.dirname(filePath), { recursive: true });
     const file = await open(/* turbopackIgnore: true */ filePath, "wx");
@@ -61,12 +71,30 @@ export const mediaStorage: MediaStorage = {
     }
   },
   async remove(key) {
+    if (!parseMediaKey(key)) throw new Error("Identificador de anexo inválido.");
+    if (usesDatabaseStorage()) {
+      await getDatabase().mediaBlob.deleteMany({ where: { key } });
+      return;
+    }
     await rm(localPath(key), { force: true });
   },
   async size(key) {
+    if (!parseMediaKey(key)) throw new Error("Identificador de anexo inválido.");
+    if (usesDatabaseStorage()) {
+      const blob = await getDatabase().mediaBlob.findUnique({ where: { key }, select: { data: true } });
+      return blob?.data.byteLength ?? 0;
+    }
     return (await stat(/* turbopackIgnore: true */ localPath(key))).size;
   },
-  read(key, range) {
+  async read(key, range) {
+    if (!parseMediaKey(key)) throw new Error("Identificador de anexo inválido.");
+    if (usesDatabaseStorage()) {
+      const blob = await getDatabase().mediaBlob.findUnique({ where: { key }, select: { data: true } });
+      if (!blob) throw new Error("Anexo indisponível.");
+      const bytes = Buffer.from(blob.data);
+      const contents = range ? bytes.subarray(range.start, range.end + 1) : bytes;
+      return Readable.toWeb(Readable.from([contents])) as ReadableStream<Uint8Array>;
+    }
     return Readable.toWeb(createReadStream(/* turbopackIgnore: true */ localPath(key), range)) as ReadableStream<Uint8Array>;
   },
 };

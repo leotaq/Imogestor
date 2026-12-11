@@ -42,9 +42,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
     headers.set("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
     headers.set("Content-Length", String(range.end - range.start + 1));
-    return new Response(mediaStorage.read(media.key, range), { headers, status: 206 });
+    return new Response(await mediaStorage.read(media.key, range), { headers, status: 206 });
   }
 
   headers.set("Content-Length", String(size));
-  return new Response(mediaStorage.read(media.key), { headers });
+  return new Response(await mediaStorage.read(media.key), { headers });
 }

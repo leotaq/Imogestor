@@ -21,7 +21,7 @@ async function reportPhoto(url: string, stage: LaudoPhoto["stage"]): Promise<Lau
   try {
     const size = await mediaStorage.size(key);
     if (!size || size > 10 * 1024 * 1024) return null;
-    const source = await new Response(mediaStorage.read(key)).arrayBuffer();
+    const source = await new Response(await mediaStorage.read(key)).arrayBuffer();
     const src = await sharp(source, { limitInputPixels: 40_000_000 })
       .autoOrient().resize({ width: 960, height: 720, fit: "inside", withoutEnlargement: true })
       .flatten({ background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();

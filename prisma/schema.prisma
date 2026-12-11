@@ -236,6 +236,12 @@ model TicketMedia {
   @@index([uploadedById])
 }
 
+model MediaBlob {
+  key       String   @id
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
 model TicketLog {
   id         String   @id @default(cuid())
   ticketId   String

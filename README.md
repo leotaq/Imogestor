@@ -34,7 +34,7 @@ As ordens, credenciais de acesso e metadados de anexos ficam no schema privado `
 
 As migrações SQL em `prisma/migrations` descrevem a estrutura do Prisma. O schema no Supabase foi provisionado pela ferramenta de migração do Supabase, com essa estrutura e grants específicos. Aplique mudanças futuras no schema `novo_gestor` pela mesma ferramenta e compare com o Prisma. O papel usado pelo aplicativo tem acesso de dados, e a conexão administrativa para inspeção do Prisma fica em `NOVABASE_MIGRATION_URL`.
 
-Fotos e vídeos são servidos pela rota autenticada `/api/anexos/[key]`. Os binários ficam em `public/uploads` no modo de desenvolvimento e em `.data/uploads` no servidor de produção por padrão. Use `UPLOAD_DIR` para escolher uma pasta persistente.
+Fotos e vídeos são servidos pela rota autenticada `/api/anexos/[key]`. No modo de desenvolvimento, os arquivos ficam em `public/uploads`; em produção, os binários ficam na tabela `novo_gestor.MediaBlob` do mesmo PostgreSQL para persistirem entre execuções serverless. Cada arquivo continua limitado a 10 MB. O certificado público da CA do Supabase fica em `certs/supabase-prod-ca-2021.crt` e é incluído nos pacotes de rotas pelo rastreamento de arquivos do Next.js, mantendo `sslmode=verify-full` no Vercel.
 
 ## Abertura, cotação e laudo
 
