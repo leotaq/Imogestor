@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Building2, Columns3, LayoutDashboard, ListChecks, Plus, UserRound, UsersRound } from "lucide-react";
+import { ArrowUpRight, Building2, Columns3, LayoutDashboard, ListChecks, Plus, UserCog, UserRound, UsersRound } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { buttonVariants } from "@/components/ui/button";
 import { roleLabels } from "@/lib/roles";
 import { type Actor, managesTickets } from "@/lib/ticket-policy";
 import { cn } from "@/lib/utils";
 
-type Section = "dashboard" | "lista" | "quadro" | "nova" | "detalhe" | "equipe" | "imoveis";
+type Section = "dashboard" | "lista" | "quadro" | "nova" | "detalhe" | "equipe" | "imoveis" | "usuarios";
 
 export function OperationShell({ user, section, children }: { user: Actor; section: Section; children: ReactNode }) {
   const navigation = [
@@ -16,6 +16,7 @@ export function OperationShell({ user, section, children }: { user: Actor; secti
     { id: "quadro", label: "Quadro Kanban", href: "/ordens?view=quadro", icon: Columns3 },
     ...(managesTickets(user) ? [{ id: "imoveis", label: "Imóveis", href: "/imoveis", icon: Building2 }] : []),
     ...(managesTickets(user) ? [{ id: "equipe", label: "Equipe", href: "/equipe", icon: UsersRound }] : []),
+    ...(managesTickets(user) ? [{ id: "usuarios", label: "Usuários", href: "/usuarios", icon: UserCog }] : []),
   ];
 
   return (

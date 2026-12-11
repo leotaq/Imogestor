@@ -15,6 +15,8 @@ Abra [a tela de entrada](http://localhost:3000/entrar). O servidor usa `NOVABASE
 
 ## Cadastros e acessos
 
+- A tela /usuarios permite criar e editar contas do Novo Gestor, redefinir senha, trocar perfil e ativar ou desativar o acesso. Um gestor administra contas operacionais; somente administradores podem criar ou alterar contas de administrador e gestor. Uma pessoa vinculada mantém o nome vindo de public.people; excluir o acesso nunca exclui a pessoa do cadastro compartilhado.
+- A exclusão permanente de uma conta só é permitida sem imóveis, ordens, cotações, convites, anexos ou histórico vinculados. Contas com histórico devem ser desativadas para preservar os registros, e o último administrador ativo não pode ser removido nem desativado.
 - O seletor de imóveis consulta `public.properties` no momento da busca, pelo código SAMI ou pelo endereço. Na abertura da ordem, administradores e gestores podem cadastrar ou editar imóveis; as mudanças são feitas no catálogo compartilhado e aparecem no outro projeto que usa o `novabase`. A ordem guarda o UUID de origem.
 - A tela `/equipe` consulta `public.people` em tempo real. Essa tabela registra a equipe e os vistoriadores. O perfil do Novo Gestor é atribuído quando o acesso é habilitado.
 - O Auth.js mantém a identificação de acesso, o perfil, o hash da senha e o vínculo da pessoa no schema `novo_gestor`. Prestadores novos usam o WhatsApp com DDD e a senha. Contas cadastradas com e-mail continuam entrando por e-mail. A sessão consulta o nome e a atividade de uma pessoa vinculada em `public.people`. Desativar a pessoa na origem revoga o acesso vinculado.
