@@ -1,9 +1,11 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+import { documentStorage, prepareDocument } from "@/lib/storage";
 import { requireUser } from "@/lib/access";
 import { managementRoles } from "@/lib/roles";
 import { getDatabase } from "@/lib/db";
-import { received, reopened, documentLog } from "@/lib/finance";
+import { received, reopened, submitted, documentLog, documentLimit, providerDocumentScope } from "@/lib/finance";
 import { ticketId } from "@/lib/ticket-validation";
 import { actionError, lockedTicket, OperationError, refreshTicket, type ActionFeedback } from "@/lib/ticket-write";
 import { paymentDocuments } from "@/lib/tickets";
@@ -33,4 +35,51 @@ export async function recordDocument(_: ActionFeedback, form: FormData): Promise
     refreshTicket(id);
     return { success: "Documento atualizado." };
   } catch (error) { return actionError(error); }
+}
+
+export async function uploadDocument(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
+  const user = await requireUser(["PRESTADOR"]);
+  const parsed = z.object({
+    id: ticketId, version: z.string().max(100),
+    file: z.file().min(1).max(documentLimit),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: "Selecione um documento de até 4 MB." };
+  const { id, file, version } = parsed.data;
+  const db = getDatabase();
+  const where = { id, ...providerDocumentScope(user.id) };
+  const key = randomUUID();
+  let uploaded = false;
+  try {
+    if (!await db.ticket.findFirst({ where, select: { id: true } })) {
+      throw new OperationError("Documento indisponível para esta ordem.");
+    }
+    const item = await prepareDocument(file);
+    if (!item) throw new OperationError("Envie um PDF válido ou uma foto JPEG, PNG ou WebP.");
+    await documentStorage.put(key, item.bytes, item.mime);
+    uploaded = true;
+    await db.$transaction(async tx => {
+      await lockedTicket(tx, user, id);
+      const ticket = await tx.ticket.findFirst({ where, select: {
+        paymentDocument: true,
+        logs: { where: documentLog, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { id: true, action: true } },
+      } });
+      const last = ticket?.logs[0];
+      if (!ticket?.paymentDocument || last?.action === received || (last?.id ?? "") !== version) {
+        throw new OperationError("O documento mudou. Atualize a ordem antes de continuar.");
+      }
+      await tx.financialDocument.create({ data: {
+        id: key, ticketId: id, providerId: user.id, mime: item.mime,
+        kind: ticket.paymentDocument, sizeBytes: item.bytes.length,
+      } });
+      await tx.ticketLog.create({ data: {
+        ticketId: id, userId: user.id, isInternal: true, action: submitted,
+        details: paymentDocuments[ticket.paymentDocument] + " · A conferir",
+      } });
+    });
+  } catch (error) {
+    if (uploaded) await documentStorage.remove(key).catch(() => console.error("Falha ao limpar envio fiscal interrompido.", key));
+    return actionError(error);
+  }
+  refreshTicket(id);
+  return { success: "Documento enviado para conferência." };
 }

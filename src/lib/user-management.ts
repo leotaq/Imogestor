@@ -8,7 +8,7 @@ import { roles } from "@/lib/roles";
 
 export const userLinks = {
   ownedProperties: true, rentedProperties: true, requestedTickets: true, assignedTickets: true,
-  quotes: true, quoteInvites: true, media: true, logs: true,
+  quotes: true, quoteInvites: true, media: true, logs: true, documents: true,
 } as const;
 
 export function hasHistory(counts: Record<keyof typeof userLinks, number>) {

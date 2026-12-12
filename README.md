@@ -52,7 +52,11 @@ As ordens, credenciais de acesso e metadados de anexos ficam no schema privado `
 
 As migrações SQL em `prisma/migrations` descrevem a estrutura do Prisma. O schema no Supabase foi provisionado pela ferramenta de migração do Supabase, com essa estrutura e grants específicos. Aplique mudanças futuras no schema `novo_gestor` pela mesma ferramenta e compare com o Prisma. O papel usado pelo aplicativo tem acesso de dados, e a conexão administrativa para inspeção do Prisma fica em `NOVABASE_MIGRATION_URL`.
 
-Fotos e vídeos são servidos pela rota autenticada `/api/anexos/[key]`. No modo de desenvolvimento, os arquivos ficam em `public/uploads`; em produção, os binários ficam na tabela `novo_gestor.MediaBlob` do mesmo PostgreSQL para persistirem entre execuções serverless. Cada arquivo continua limitado a 10 MB. O certificado público da CA do Supabase fica em `certs/supabase-prod-ca-2021.crt` e é incluído nos pacotes de rotas pelo rastreamento de arquivos do Next.js, mantendo `sslmode=verify-full` no Vercel.
+Arquivos ficam no bucket privado imogestor-private do Supabase Storage do novabase. Configure NOVABASE_STORAGE_KEY como segredo exclusivo do servidor em todos os ambientes. O banco guarda os vínculos e metadados. A tabela MediaBlob, vazia na transição, permanece apenas por compatibilidade de esquema. Fotos são convertidas em WebP quando o resultado ocupa menos espaço. Vídeos e PDFs são mantidos como enviados. As rotas autenticadas /api/anexos/[key] e /api/documentos/[id] validam o usuário em cada leitura.
+
+Se a aprovação exigir nota fiscal ou recibo, o prestador aprovado e atribuído pode enviar o documento desde o agendamento, inclusive após o pagamento. Use PDF ou imagem de até 4 MB. A interface tenta reduzir fotos maiores antes do envio. O Financeiro mostra os arquivos em **A conferir**. A gestão registra o recebimento com a referência ou reabre a pendência. Versões anteriores permanecem acessíveis à gestão e ao prestador responsável. A migração private_financial_documents cria somente os metadados no esquema privado.
+
+O certificado público da CA do Supabase fica em `certs/supabase-prod-ca-2021.crt` e é incluído nos pacotes de rotas pelo rastreamento de arquivos do Next.js, mantendo `sslmode=verify-full` no Vercel.
 
 ## Abertura, cotação e laudo
 

@@ -3,7 +3,8 @@ import { OperationShell } from "@/components/operation-shell";
 import { requireUser } from "@/lib/access";
 import { managementRoles } from "@/lib/roles";
 import { getDatabase } from "@/lib/db";
-import { received, documentLog, paymentGroup } from "@/lib/finance";
+import { FinancialFiles } from "@/components/financial-files";
+import { received, submitted, fileSelection, documentLog, paymentGroup } from "@/lib/finance";
 import { dateTime, currency, paymentDocuments, responsibilities } from "@/lib/tickets";
 import { getAccountNames, accountIdentity } from "@/lib/novabase-catalog";
 import { DocumentForm } from "./document-form";
@@ -15,12 +16,13 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
   const user = await requireUser(managementRoles);
   const raw = (await searchParams).grupo;
   const grupo = typeof raw === "string" ? raw : undefined;
-  const group = grupo && (Object.hasOwn(labels, grupo) || grupo === "documentos") ? grupo : "todos";
+  const group = grupo && (Object.hasOwn(labels, grupo) || grupo === "documentos" || grupo === "conferir") ? grupo : "todos";
   const quotes = await getDatabase().quote.findMany({
     where: { status: "APROVADO", ticket: { status: { not: "CANCELADO" } } },
     orderBy: [{ approvedAt: "desc" }, { id: "desc" }],
     select: { id: true, totalCost: true, provider: { select: accountIdentity }, ticket: { select: {
       id: true, protocol: true, status: true, paymentPaidAt: true, paymentPayer: true, paymentDocument: true,
+      documents: { select: fileSelection, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
       logs: { where: documentLog, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1,
         select: { id: true, details: true, action: true } },
     } } },
@@ -33,7 +35,8 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
       stage: paymentGroup(ticket.paymentPaidAt, ticket.status) };
   });
   const docs = rows.filter(row => row.needed && !row.done);
-  const selected = group === "documentos" ? docs : rows.filter(row => group === "todos" || row.stage === group);
+  const review = docs.filter(row => row.log?.action === submitted);
+  const selected = group === "conferir" ? review : group === "documentos" ? docs : rows.filter(row => group === "todos" || row.stage === group);
   const nameOf = await getAccountNames(selected.map(row => row.provider));
   return <OperationShell user={user} section="financeiro">
     <h1 className="text-3xl font-semibold tracking-tight">Financeiro</h1>
@@ -48,15 +51,19 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
         </Link>;
       })}
     </nav>
+    <div className="flex flex-wrap gap-2">
+    <Link href="/financeiro?grupo=conferir" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">A conferir · {review.length}</Link>
     <Link href="/financeiro?grupo=documentos" className="inline-flex min-h-11 items-center rounded-lg bg-secondary px-4 text-sm font-semibold text-primary">Notas e recibos pendentes · {docs.length}</Link>
-    <h2 className="my-4 text-lg font-semibold">{group === "documentos" ? "Documentos pendentes" : labels[group as keyof typeof labels]}</h2>
+    </div>
+    <h2 className="my-4 text-lg font-semibold">{group === "conferir" ? "Documentos enviados pelo prestador" : group === "documentos" ? "Documentos pendentes" : labels[group as keyof typeof labels]}</h2>
     <ul className="space-y-3">
-      {selected.map(({ id, ticket, stage, provider, totalCost, needed, done, log }) => <li key={id} className="rounded-xl border bg-card p-4 text-sm">
+      {selected.map(({ id, ticket, stage, provider, totalCost, needed, done, log }) => <li id={"ordem-" + ticket.id} key={id} className="scroll-mt-4 rounded-xl border bg-card p-4 text-sm target:border-primary">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href={"/ordens/" + ticket.id} className="font-semibold text-primary underline">{ticket.protocol} · {nameOf(provider).name}</Link>
           <strong>{currency.format(totalCost.toNumber())}</strong>
         </div>
         <p className="my-2 text-muted-foreground">{ticket.paymentPaidAt ? "Pago em " + dateTime.format(ticket.paymentPaidAt) : stage === "pendentes" ? labels.pendentes : labels.previstos} · {ticket.paymentPayer ? "Pagamento pelo " + responsibilities[ticket.paymentPayer].toLowerCase() : "Pagador a definir"}</p>
+        {needed && <div className="mb-3 rounded-lg bg-secondary/60 p-3"><FinancialFiles files={ticket.documents} action={log?.action} /></div>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
           <span className="break-all">{done ? "Recebido · " + log.details : ticket.paymentDocument ? paymentDocuments[ticket.paymentDocument] : "Documento a definir"}</span>
           {needed && <DocumentForm key={log?.id ?? "novo"} version={log?.id ?? ""} id={ticket.id} done={done} />}

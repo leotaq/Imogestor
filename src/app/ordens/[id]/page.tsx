@@ -10,6 +10,9 @@ import { StatusBadge, UrgencyBadge } from "@/components/ticket-display";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { attachmentStagesFor, canReadReport, managesTickets, transitionChoices } from "@/lib/ticket-policy";
+import { DocumentUpload } from "@/app/financeiro/document-form";
+import { FinancialFiles } from "@/components/financial-files";
+import { documentLog, fileSelection, providerDocumentScope, received } from "@/lib/finance";
 import { getTicket } from "@/lib/ticket-queries";
 import { categories, closedStatuses, dateTime, mediaStages, paymentDocuments, propertyAddress, requesterTypes, responsibilities, shortDate } from "@/lib/tickets";
 import { ticketId } from "@/lib/ticket-validation";
@@ -63,6 +66,15 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
   const providers = providerRows.map((provider) => ({ id: provider.id, name: nameOf(provider).name }));
   const publishable = quotes.filter((quote) => quote.status === "PENDENTE" || quote.status === "ENVIADO_PROPRIETARIO");
   const attachmentStages = attachmentStagesFor(user, ticket);
+  const fiscal = (staff || user.role === "PRESTADOR") && (ticket.paymentDocument === "NOTA_FISCAL" || ticket.paymentDocument === "RECIBO")
+    ? await getDatabase().ticket.findFirst({
+        where: { id: ticket.id, ...(staff ? {} : providerDocumentScope(user.id)) },
+        select: {
+          documents: { where: staff ? {} : { providerId: user.id }, select: fileSelection, orderBy: [{ createdAt: "desc" }, { id: "desc" }] },
+          logs: { where: documentLog, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { id: true, action: true } },
+        },
+      }) : null;
+  const lastEvent = fiscal?.logs[0];
   const showPayment = !invitedOnly && user.role !== "ATENDENTE";
 
   return (
@@ -123,6 +135,11 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
             </div>}
             {staff && publishable.length > 0 && (ticket.status === "EM_COTACAO" || ticket.status === "AGUARDANDO_APROVACAO") &&
               <PublishQuoteForm id={ticket.id} quotes={publishable} recipient={ticket.approvalRecipient} />}
+          </Panel>}
+          {fiscal && ticket.paymentDocument && <Panel title={paymentDocuments[ticket.paymentDocument]}>
+            <FinancialFiles files={fiscal.documents} action={lastEvent?.action} />
+            {staff ? <Link href={"/financeiro#ordem-" + ticket.id} className="mt-2 inline-block text-sm font-medium text-primary underline">Ver no Financeiro</Link>
+              : lastEvent?.action !== received && <DocumentUpload key={lastEvent?.id ?? "novo"} id={ticket.id} version={lastEvent?.id ?? ""} replace={Boolean(fiscal.documents.length)} />}
           </Panel>}
           <Panel title="Anexos">
             {ticket.media.length ? <ul className="grid gap-3 sm:grid-cols-2">
