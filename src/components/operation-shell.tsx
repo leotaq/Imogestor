@@ -15,8 +15,10 @@ export function OperationShell({ user, section, children }: { user: Actor; secti
     { id: "lista", label: "Ordens de serviço", href: "/ordens", icon: ListChecks },
     { id: "quadro", label: "Quadro Kanban", href: "/ordens?view=quadro", icon: Columns3 },
     ...(managesTickets(user) ? [{ id: "imoveis", label: "Imóveis", href: "/imoveis", icon: Building2 }] : []),
-    ...(managesTickets(user) ? [{ id: "equipe", label: "Equipe", href: "/equipe", icon: UsersRound }] : []),
-    ...(managesTickets(user) ? [{ id: "usuarios", label: "Usuários", href: "/usuarios", icon: UserCog }] : []),
+    ...(user.role === "ADMIN" ? [
+      { id: "equipe", label: "Equipe", href: "/equipe", icon: UsersRound },
+      { id: "usuarios", label: "Usuários", href: "/usuarios", icon: UserCog },
+    ] : []),
   ];
 
   return (

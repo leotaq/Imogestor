@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { getDatabase } from "@/lib/db";
 import { accountIdentity, getAccountNames } from "@/lib/novabase-catalog";
 import { getTicket } from "@/lib/ticket-queries";
-import { managesTickets } from "@/lib/ticket-policy";
+import { canReadReport, managesTickets } from "@/lib/ticket-policy";
 import { mediaStorage, parseMediaKey } from "@/lib/storage";
 import { ticketId } from "@/lib/ticket-validation";
 import { categories, paymentDocuments, propertyAddress, responsibilities, urgencies } from "@/lib/tickets";
@@ -36,7 +36,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   const id = ticketId.safeParse((await params).id);
   if (!id.success) return notFound();
   const session = await auth();
-  if (!session?.user || session.user.role === "PRESTADOR") return notFound();
+  if (!session?.user || !canReadReport(session.user)) return notFound();
 
   const ticket = await getTicket(session.user, id.data);
   if (!ticket || ticket.status !== "FINALIZADO") return notFound();

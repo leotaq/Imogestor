@@ -44,7 +44,7 @@ function usesDatabaseStorage() {
   return process.env.VERCEL === "1" || (process.env.NODE_ENV === "production" && !process.env.UPLOAD_DIR);
 }
 
-export interface MediaStorage {
+interface MediaStorage {
   put(key: string, bytes: Uint8Array): Promise<void>;
   remove(key: string): Promise<void>;
   size(key: string): Promise<number>;

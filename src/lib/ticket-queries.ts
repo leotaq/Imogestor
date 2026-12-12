@@ -53,7 +53,7 @@ export async function buildTicketFilter(user: Actor, filters: z.infer<typeof tic
 
   return {
     category, urgency,
-    AND: [ticketScope(user), ...(status ? [ticketStatusFilter(user, status)] : []), ...(q ? [{ OR: [
+    AND: [ticketScope(user, filters.escopo === "minhas"), ...(status ? [ticketStatusFilter(user, status)] : []), ...(q ? [{ OR: [
       { protocol: contains }, { description: contains }, { property: { title: contains } },
       { property: { code: contains } },
       { sourcePropertyId: { in: propertyIds } },
@@ -99,7 +99,7 @@ export async function getTicket(user: Actor, id: string) {
       requesterType: true,
       scheduledAt: true, scheduledStartAt: true, scheduledEndAt: true,
       paymentPayer: true, paymentDocument: true, paymentPaidAt: true, finalizedAt: true,
-      requesterContact: managesTickets(user),
+      requesterContact: managesTickets(user) || user.role === "ATENDENTE",
       approvalRecipient: managesTickets(user),
       property: { select: { code: true, title: true, address: true, city: true, state: true } },
       requester: { select: accountIdentity },
@@ -115,7 +115,8 @@ export async function getTicket(user: Actor, id: string) {
   const { property, sourcePropertyId, requester, assignedProvider, logs, requesterName, requesterType, requesterContact: selectedContact, ...details } = ticket;
   const invitedOnly = user.role === "PRESTADOR" && ["EM_COTACAO", "AGUARDANDO_APROVACAO"].includes(ticket.status);
   const approvedProviderStages = ["APROVADO_AGENDAMENTO", "EM_EXECUCAO", "CONCLUIDO_VALIDACAO", "FINALIZADO"];
-  let requesterContact = managesTickets(user) ? selectedContact : null;
+  const ownIntake = user.role === "ATENDENTE" && ticket.requesterId === user.id;
+  let requesterContact = managesTickets(user) || ownIntake ? selectedContact : null;
   if (user.role === "PRESTADOR" && ticket.assignedProviderId === user.id && approvedProviderStages.includes(ticket.status)) {
     const contact = await getDatabase().ticket.findUnique({ where: { id }, select: { requesterContact: true } });
     requesterContact = contact?.requesterContact ?? null;
@@ -128,6 +129,7 @@ export async function getTicket(user: Actor, id: string) {
   ]);
   return {
     ...details, sourcePropertyId, property: property ?? resolveProperty(source),
+    openedBy: (managesTickets(user) || user.role === "ATENDENTE") && requester ? nameOf(requester).name : null,
     requesterName: invitedOnly ? null : requesterName,
     requesterType: invitedOnly ? null : requesterType,
     requesterContact: invitedOnly ? null : requesterContact,

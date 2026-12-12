@@ -11,7 +11,7 @@ import { TicketDeadline, UrgencyBadge } from "@/components/ticket-display";
 import { transitionTicket } from "@/app/ordens/actions";
 
 type BoardTicket = TicketSummary & { boardStatus: TicketStatus; destinations: TicketStatus[] };
-export type BoardColumn = { status: TicketStatus; tickets: BoardTicket[]; total: number };
+type BoardColumn = { status: TicketStatus; tickets: BoardTicket[]; total: number };
 
 export function Kanban({ columns, now }: { columns: BoardColumn[]; now: number }) {
   const [draggedId, setDraggedId] = useState<string>();

@@ -48,7 +48,7 @@ export const statusTones: Record<TicketStatus, string> = {
   CANCELADO: "bg-zinc-100 text-zinc-700",
 };
 
-export const saoPaulo = "America/Sao_Paulo";
+const saoPaulo = "America/Sao_Paulo";
 export function saoPauloDateInput(date: Date) {
   return new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: saoPaulo }).format(date);
 }

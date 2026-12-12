@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { UserPlus } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { OperationShell } from "@/components/operation-shell";
 import { requireUser } from "@/lib/access";
-import { managementRoles } from "@/lib/roles";
 import { listNovabasePeople } from "@/lib/novabase-catalog";
 import { getDatabase } from "@/lib/db";
-import { ProviderForm } from "./provider-form";
 
 export const metadata: Metadata = { title: "Equipe" };
 
@@ -17,7 +18,7 @@ const sourceRoles: Record<string, string> = {
 };
 
 export default async function TeamPage() {
-  const user = await requireUser(managementRoles);
+  const user = await requireUser(["ADMIN"]);
   const [people, accounts] = await Promise.all([
     listNovabasePeople(),
     getDatabase().user.findMany({
@@ -29,11 +30,13 @@ export default async function TeamPage() {
 
   return (
     <OperationShell user={user} section="equipe">
-      <header className="mb-6">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Equipe</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Cadastro atual da equipe no novabase.</p>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Equipe</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Consulte a equipe da imobiliária e gerencie os acessos em <Link href="/usuarios" className="font-medium text-primary underline">Usuários</Link>.</p>
+        </div>
+        <Link href="/usuarios?novo=prestador" className={buttonVariants()}><UserPlus aria-hidden="true" />Adicionar prestador</Link>
       </header>
-      <ProviderForm />
       <ul aria-label="Equipe da imobiliária" className="divide-y overflow-hidden rounded-xl border bg-card shadow-xs">
         {people.map((person) => (
           <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">

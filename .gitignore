@@ -17,4 +17,4 @@ npm-debug.log*
 *.dump
 /backups/
 .vercel
-.env*
+/supabase/.temp/

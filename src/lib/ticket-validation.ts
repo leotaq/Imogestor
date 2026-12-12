@@ -22,6 +22,7 @@ export const createTicketSchema = z.object({
 });
 
 export const ticketFilters = z.object({
+  escopo: z.literal("minhas").optional().catch(undefined),
   q: z.string().trim().max(120).catch("").default(""),
   status: statusEnum.optional().catch(undefined),
   urgency: urgencyEnum.optional().catch(undefined),
@@ -48,9 +49,9 @@ export const auditSchema = z.object({
 });
 
 export const uploadStage = z.enum(["ABERTURA", "EXECUCAO_ANTES", "EXECUCAO_DEPOIS"]);
-export const maxFiles = 5;
-export const maxFileBytes = 10 * 1024 * 1024;
-export const maxTotalBytes = 25 * 1024 * 1024;
+const maxFiles = 5;
+const maxFileBytes = 10 * 1024 * 1024;
+const maxTotalBytes = 25 * 1024 * 1024;
 export const mediaAccept = "image/jpeg,image/png,image/webp,video/mp4,video/webm";
 
 export const uploadsSchema = z.array(z.file().min(1).max(maxFileBytes)).max(maxFiles)

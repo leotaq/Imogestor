@@ -1,0 +1,1 @@
+ALTER TYPE novo_gestor."Role" ADD VALUE 'ATENDENTE' AFTER 'GESTOR';

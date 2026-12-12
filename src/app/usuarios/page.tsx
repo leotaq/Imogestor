@@ -2,63 +2,45 @@ import type { Metadata } from "next";
 import { OperationShell } from "@/components/operation-shell";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
-import { getNovabasePeople, listNovabasePeople } from "@/lib/novabase-catalog";
-import { managementRoles } from "@/lib/roles";
+import { listNovabasePeople } from "@/lib/novabase-catalog";
+import { hasHistory, userLinks } from "@/lib/user-management";
 import { UserManagement } from "./user-management";
 
 export const metadata: Metadata = { title: "Usuários" };
 
-export default async function UsersPage() {
-  const actor = await requireUser(managementRoles);
-  const db = getDatabase();
-  const [accounts, people] = await Promise.all([
-    db.user.findMany({
+export default async function UsersPage({ searchParams }: {
+  searchParams: Promise<{ novo?: string; perfil?: string }>;
+}) {
+  const actor = await requireUser(["ADMIN"]);
+  const [accounts, people, params] = await Promise.all([
+    getDatabase().user.findMany({
       select: {
-        id: true,
-        name: true,
-        sourcePersonId: true,
-        email: true,
-        phone: true,
-        role: true,
-        active: true,
-        _count: {
-          select: {
-            ownedProperties: true,
-            rentedProperties: true,
-            requestedTickets: true,
-            assignedTickets: true,
-            quotes: true,
-            quoteInvites: true,
-            media: true,
-            logs: true,
-          },
-        },
+        id: true, name: true, sourcePersonId: true, email: true, phone: true,
+        role: true, active: true, sessionVersion: true, _count: { select: userLinks },
       },
-      orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }],
     }),
     listNovabasePeople(),
+    searchParams,
   ]);
-  const sourceIds = accounts.flatMap(({ sourcePersonId }) => sourcePersonId ? [sourcePersonId] : []);
-  const linkedPeople = new Map((await getNovabasePeople(sourceIds)).map((person) => [person.id, person]));
-  const linkedIds = new Set(sourceIds);
-  const accountRows = accounts.map((account) => ({
-    ...account,
-    name: account.sourcePersonId ? linkedPeople.get(account.sourcePersonId)?.name ?? "Pessoa indisponível" : account.name,
-    sourcePersonActive: account.sourcePersonId ? linkedPeople.get(account.sourcePersonId)?.active ?? false : null,
-  }));
-  const availablePeople = people
-    .filter((person) => person.active && !linkedIds.has(person.id))
-    .map(({ id, name, role }) => ({ id, name, role }));
+  const byId = new Map(people.map((person) => [person.id, person]));
+  const linkedIds = new Set(accounts.map((account) => account.sourcePersonId));
+  const rows = accounts.map(({ sourcePersonId, _count, id, name, role, active, email, phone, sessionVersion }) => {
+    const person = sourcePersonId ? byId.get(sourcePersonId) : undefined;
+    const self = id === actor.id;
+    return {
+      id, role, active, self, version: sessionVersion, hasHistory: hasHistory(_count),
+      name: sourcePersonId ? person?.name ?? "Pessoa indisponível" : name,
+      linked: Boolean(sourcePersonId), blocked: Boolean(sourcePersonId && !person?.active),
+      email, phone,
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  const available = people.filter((person) => person.active && !linkedIds.has(person.id))
+    .map(({ id, name }) => ({ id, name }));
 
   return (
     <OperationShell user={actor} section="usuarios">
-      <header className="mb-6">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Usuários e acessos</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Gerencie quem pode entrar no Novo Gestor. Vincular uma pessoa usa o cadastro existente do novabase sem alterar os dados compartilhados.
-        </p>
-      </header>
-      <UserManagement accounts={accountRows} people={availablePeople} actorId={actor.id} actorRole={actor.role} />
+      <UserManagement accounts={rows} people={available}
+        newProvider={params.novo === "prestador"} providersOnly={params.perfil === "PRESTADOR"} />
     </OperationShell>
   );
 }

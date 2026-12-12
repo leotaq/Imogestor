@@ -2,6 +2,7 @@
 
 import { randomBytes } from "node:crypto";
 import { requireUser } from "@/lib/access";
+import { managementRoles } from "@/lib/roles";
 import { getDatabase } from "@/lib/db";
 import { getNovabasePerson } from "@/lib/novabase-catalog";
 import { inviteSchema, publishQuoteSchema, quoteSchema } from "@/lib/quote-validation";
@@ -9,10 +10,10 @@ import { tokenHash } from "@/lib/approval";
 import { openQuoteInvitation } from "@/lib/ticket-policy";
 import { actionError, lockedTicket, OperationError, refreshTicket, type ActionFeedback } from "@/lib/ticket-write";
 
-export type QuoteFeedback = ActionFeedback & { link?: string; expires?: string };
+type QuoteFeedback = ActionFeedback & { link?: string; expires?: string };
 
 export async function inviteProvider(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
-  const user = await requireUser(["ADMIN", "GESTOR"]);
+  const user = await requireUser(managementRoles);
   const parsed = inviteSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Selecione um prestador para convidar." };
   const { id, provider } = parsed.data;
@@ -72,7 +73,7 @@ export async function submitQuote(_: ActionFeedback, form: FormData): Promise<Ac
 }
 
 export async function publishQuotes(_: QuoteFeedback, form: FormData): Promise<QuoteFeedback> {
-  const user = await requireUser(["ADMIN", "GESTOR"]);
+  const user = await requireUser(managementRoles);
   const parsed = publishQuoteSchema.safeParse({
     id: form.get("id"), recipient: form.get("recipient"), quotes: [...new Set(form.getAll("quotes"))],
   });

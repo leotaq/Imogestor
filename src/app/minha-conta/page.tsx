@@ -36,7 +36,7 @@ export default async function AccountPage() {
           <div><dt className="text-sm text-muted-foreground">Perfil</dt><dd className="mt-1 font-medium">{roleLabels[user.role]}</dd></div>
         </dl>
         <Link href={managementRoles.includes(user.role) ? "/gestao" : "/ordens"} className={buttonVariants({ className: "mt-6" })}>
-          {managementRoles.includes(user.role) ? "Área de gestão" : "Minhas ordens de serviço"}
+          {managementRoles.includes(user.role) ? "Área de gestão" : user.role === "ATENDENTE" ? "Ordens de serviço" : "Minhas ordens de serviço"}
         </Link>
       </section>
     </main>

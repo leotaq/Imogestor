@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { getDatabase } from "@/lib/db";
 import { requireUser } from "@/lib/access";
-import { managesTickets, transitionChoices } from "@/lib/ticket-policy";
+import { attachmentStagesFor, managesTickets, transitionChoices } from "@/lib/ticket-policy";
+import { internalRoles, managementRoles } from "@/lib/roles";
 import { closedStatuses, mediaStages, responsibilities, slaHours, statuses } from "@/lib/tickets";
 import { auditSchema, createTicketSchema, ticketId, transitionSchema, triageSchema, uploadStage } from "@/lib/ticket-validation";
 import { getNovabasePerson, getNovabaseProperties } from "@/lib/novabase-catalog";
@@ -12,7 +13,7 @@ import { z } from "zod";
 import { actionError, lockedTicket, nextProtocol, OperationError, refreshTicket, saveMedia, type ActionFeedback } from "@/lib/ticket-write";
 
 export async function createTicket(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
-  const user = await requireUser(["ADMIN", "GESTOR"]);
+  const user = await requireUser(internalRoles);
   const result = createTicketSchema.safeParse(Object.fromEntries(form));
   if (!result.success) return { error: "Confira o imóvel, a categoria, a urgência e a descrição (15 a 4000 caracteres)." };
   const sourceId = z.uuid().safeParse(result.data.propertyId);
@@ -90,7 +91,7 @@ export async function transitionTicket(_: ActionFeedback, form: FormData): Promi
 }
 
 export async function updateTriage(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
-  const user = await requireUser(["ADMIN", "GESTOR"]);
+  const user = await requireUser(managementRoles);
   const result = triageSchema.safeParse(Object.fromEntries(form));
   if (!result.success) return { error: "Confira a responsabilidade e o prestador." };
   const { id, responsibility, providerId } = result.data;
@@ -177,6 +178,7 @@ export async function markTicketPayment(_: ActionFeedback, form: FormData): Prom
 
 export async function addTicketNote(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
   const user = await requireUser();
+  if (user.role === "ATENDENTE") return { error: "O atendimento pode consultar a linha do tempo." };
   const result = auditSchema.safeParse({
     id: form.get("id"), body: form.get("body"), internal: form.get("internal") === "on",
   });
@@ -211,10 +213,7 @@ export async function addTicketMedia(_: ActionFeedback, form: FormData): Promise
     await saveMedia(form, (media) => getDatabase().$transaction(async (tx) => {
       const ticket = await lockedTicket(tx, user, id.data);
       if (!media.length) throw new OperationError("Selecione ao menos um arquivo.");
-      const allowed = stage.data === "ABERTURA"
-        ? (managesTickets(user) || ticket.requesterId === user.id) && !closedStatuses.includes(ticket.status)
-        : ticket.status === "EM_EXECUCAO" && (managesTickets(user) || user.role === "PRESTADOR" && ticket.assignedProviderId === user.id);
-      if (!allowed) throw new OperationError("Essa etapa está indisponível para anexos.");
+      if (!attachmentStagesFor(user, ticket).includes(stage.data)) throw new OperationError("Essa etapa está indisponível para anexos.");
 
       await tx.ticketMedia.createMany({
         data: media.map((file) => ({ ...file, stage: stage.data, ticketId: id.data, uploadedById: user.id })),

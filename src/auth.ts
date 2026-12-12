@@ -25,14 +25,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const { identifier, password } = result.data;
         const account = await getDatabase().user.findFirst({
           where: identifier.startsWith("+") ? { phone: identifier, role: "PRESTADOR" } : { email: identifier },
-          select: { id: true, name: true, email: true, passwordHash: true, active: true, sourcePersonId: true },
+          select: { id: true, name: true, email: true, passwordHash: true, active: true, sourcePersonId: true, sessionVersion: true },
         });
         const passwordMatches = await verifyPassword(password, account?.passwordHash);
         if (!account?.active || !passwordMatches) return null;
 
         const person = account.sourcePersonId ? await getNovabasePerson(account.sourcePersonId) : null;
         if (account.sourcePersonId && !person?.active) return null;
-        return { id: account.id, name: person?.name ?? account.name, email: account.email };
+        return { id: account.id, name: person?.name ?? account.name, email: account.email, sessionVersion: account.sessionVersion };
       },
     }),
   ],
@@ -43,13 +43,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       const account = await getDatabase().user.findUnique({
         where: { id },
-        select: { name: true, email: true, role: true, active: true, sourcePersonId: true },
+        select: { name: true, email: true, role: true, active: true, sourcePersonId: true, sessionVersion: true },
       });
-      if (!account?.active) return null;
+      // Sessões anteriores à migração pertencem à versão inicial.
+      const version = user?.sessionVersion ?? token.sessionVersion ?? 0;
+      if (!account?.active || account.sessionVersion !== version) return null;
 
       const person = account.sourcePersonId ? await getNovabasePerson(account.sourcePersonId) : null;
       if (account.sourcePersonId && !person?.active) return null;
       token.sub = id;
+      token.sessionVersion = version;
       token.name = person?.name ?? account.name;
       token.email = account.email;
       token.role = account.role;

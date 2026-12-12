@@ -45,7 +45,7 @@ function fieldError(message?: string) {
   return message ? <span role="alert" className="text-xs text-destructive">{message}</span> : null;
 }
 
-export function NewOrderForm({ properties }: { properties: NovabaseProperty[] }) {
+export function NewOrderForm({ properties, canEditProperties }: { properties: NovabaseProperty[]; canEditProperties: boolean }) {
   const [state, action, pending] = useActionState(createTicket, {});
   const [uploadError, setUploadError] = useState("");
   const [catalog, setCatalog] = useState(properties);
@@ -58,7 +58,7 @@ export function NewOrderForm({ properties }: { properties: NovabaseProperty[] })
 
   return (
     <div className="space-y-5">
-      <section className="space-y-3 rounded-lg border p-4" aria-label="Selecionar ou cadastrar imóvel">
+      <section className="space-y-3 rounded-lg border p-4" aria-label="Selecionar imóvel">
         <Field label="Imóvel" id="ordem-imovel">
           <select id="ordem-imovel" className={fieldClass} aria-invalid={Boolean(errors.propertyId)} value={selectedPropertyId ?? ""}
             onChange={(event) => setValue("propertyId", event.target.value, { shouldValidate: true })}>
@@ -67,13 +67,13 @@ export function NewOrderForm({ properties }: { properties: NovabaseProperty[] })
           </select>
           {fieldError(errors.propertyId && "Selecione um imóvel.")}
         </Field>
-        <div className="flex flex-wrap gap-2">
+        {canEditProperties && <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => setEditingProperty(null)}>Adicionar imóvel</Button>
           {selectedPropertyId && <Button type="button" variant="outline" onClick={() => {
             setEditingProperty(catalog.find(({ id }) => id === selectedPropertyId) ?? null);
           }}>Editar imóvel selecionado</Button>}
-        </div>
-        {editingProperty !== false && <PropertyEditor key={editingProperty?.id ?? "novo"} initial={editingProperty ?? undefined}
+        </div>}
+        {canEditProperties && editingProperty !== false && <PropertyEditor key={editingProperty?.id ?? "novo"} initial={editingProperty ?? undefined}
           onCancel={() => setEditingProperty(false)} onSaved={(property) => {
             setCatalog((current) => [...current.filter(({ id }) => id !== property.id), property].sort((a, b) => a.code.localeCompare(b.code)));
             setValue("propertyId", property.id, { shouldValidate: true });

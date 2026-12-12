@@ -21,7 +21,7 @@ export type NovabaseProperty = {
   neighborhood: string | null;
   city: string | null;
 };
-export type NovabasePerson = { id: string; name: string; role: string; active: boolean };
+type NovabasePerson = { id: string; name: string; role: string; active: boolean };
 
 export function getNovabaseProperties(ids: string[], db: QueryClient = getDatabase()) {
   if (!ids.length) return Promise.resolve([]);

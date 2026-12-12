@@ -27,7 +27,7 @@ const intake = z.object({
   website: z.literal(""),
 });
 
-export type IntakeFeedback = ActionFeedback & { protocol?: string };
+type IntakeFeedback = ActionFeedback & { protocol?: string };
 
 export async function submitPublicTicket(_: IntakeFeedback, form: FormData): Promise<IntakeFeedback> {
   const parsed = intake.safeParse(Object.fromEntries(form));

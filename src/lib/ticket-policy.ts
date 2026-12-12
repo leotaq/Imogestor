@@ -1,7 +1,7 @@
 import type { Session } from "next-auth";
 import type { Prisma } from "@/generated/prisma/client";
-import type { TicketStatus } from "@/generated/prisma/enums";
-import { managementRoles } from "@/lib/roles";
+import type { MediaStage, TicketStatus } from "@/generated/prisma/enums";
+import { internalRoles, managementRoles } from "@/lib/roles";
 import { closedStatuses, nextStatus } from "@/lib/tickets";
 
 export type Actor = Session["user"];
@@ -46,8 +46,8 @@ export function managesTickets(user: Actor) {
   return managementRoles.includes(user.role);
 }
 
-export function ticketScope(user: Actor): Prisma.TicketWhereInput {
-  if (managesTickets(user)) return {};
+export function ticketScope(user: Actor, mine = false): Prisma.TicketWhereInput {
+  if (internalRoles.includes(user.role)) return mine ? { requesterId: user.id } : {};
   if (user.role === "PROPRIETARIO") return { property: { ownerId: user.id } };
   if (user.role === "PRESTADOR") return {
     OR: [
@@ -60,13 +60,38 @@ export function ticketScope(user: Actor): Prisma.TicketWhereInput {
 }
 
 export function ticketMediaScope(user: Actor): Prisma.TicketMediaWhereInput {
+  if (user.role === "ATENDENTE") return { stage: { not: "ORCAMENTO" } };
   return user.role === "PRESTADOR"
     ? { OR: [{ stage: "ABERTURA" }, { ticket: assignedProviderOrders(user.id) }] }
     : {};
 }
 
+type OrderAccess = { status: TicketStatus; requesterId: string | null; assignedProviderId: string | null };
+
+export function attachmentStagesFor(user: Actor, ticket: OrderAccess): MediaStage[] {
+  if (closedStatuses.includes(ticket.status)) return [];
+  const stages: MediaStage[] = [];
+  const staff = managesTickets(user);
+  if (staff || ticket.requesterId === user.id) stages.push("ABERTURA");
+  if (ticket.status === "EM_EXECUCAO" && (staff || user.role === "PRESTADOR" && ticket.assignedProviderId === user.id)) {
+    stages.push("EXECUCAO_ANTES", "EXECUCAO_DEPOIS");
+  }
+  return stages;
+}
+
+export function canReadReport(user: Actor) {
+  return user.role !== "PRESTADOR" && user.role !== "ATENDENTE";
+}
+
 export function ticketLogScope(user: Actor): Prisma.TicketLogWhereInput {
   if (managesTickets(user)) return {};
+  if (user.role === "ATENDENTE") return {
+    isInternal: false,
+    action: { in: [
+      "Chamado aberto", "Chamado aberto pelo formulário público", "Triagem atualizada", "Status atualizado",
+      "Anexos adicionados", "Serviço validado", "Chamado cancelado",
+    ] },
+  };
   if (user.role !== "PRESTADOR") return { isInternal: false };
   return {
     isInternal: false,
@@ -81,11 +106,7 @@ export function ticketLogScope(user: Actor): Prisma.TicketLogWhereInput {
   };
 }
 
-export function transitionChoices(user: Actor, ticket: {
-  status: TicketStatus;
-  requesterId: string | null;
-  assignedProviderId: string | null;
-}): TicketStatus[] {
+export function transitionChoices(user: Actor, ticket: OrderAccess): TicketStatus[] {
   const next = nextStatus[ticket.status];
   if (!next || closedStatuses.includes(ticket.status)) return [];
 

@@ -9,7 +9,7 @@ import { AttachmentForm, NoteForm, PaymentForm, StatusForm, TriageForm } from "@
 import { StatusBadge, UrgencyBadge } from "@/components/ticket-display";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
-import { managesTickets, transitionChoices } from "@/lib/ticket-policy";
+import { attachmentStagesFor, canReadReport, managesTickets, transitionChoices } from "@/lib/ticket-policy";
 import { getTicket } from "@/lib/ticket-queries";
 import { categories, closedStatuses, dateTime, mediaStages, paymentDocuments, propertyAddress, requesterTypes, responsibilities, shortDate } from "@/lib/tickets";
 import { ticketId } from "@/lib/ticket-validation";
@@ -62,11 +62,8 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
     .map((provider) => ({ id: provider.id, name: nameOf(provider).name }));
   const providers = providerRows.map((provider) => ({ id: provider.id, name: nameOf(provider).name }));
   const publishable = quotes.filter((quote) => quote.status === "PENDENTE" || quote.status === "ENVIADO_PROPRIETARIO");
-  const attachmentStages: (keyof typeof mediaStages)[] = [];
-  if (!closed && (staff || ticket.requesterId === user.id)) attachmentStages.push("ABERTURA");
-  if (ticket.status === "EM_EXECUCAO" && (staff || user.role === "PRESTADOR" && ticket.assignedProviderId === user.id)) {
-    attachmentStages.push("EXECUCAO_ANTES", "EXECUCAO_DEPOIS");
-  }
+  const attachmentStages = attachmentStagesFor(user, ticket);
+  const showPayment = !invitedOnly && user.role !== "ATENDENTE";
 
   return (
     <OperationShell user={user} section="detalhe">
@@ -80,7 +77,7 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={ticket.status} /><UrgencyBadge urgency={ticket.urgency} />
-          {ticket.status === "FINALIZADO" && user.role !== "PRESTADOR" && <a href={`/api/ordens/${ticket.id}/laudo`} className={buttonVariants({ variant: "outline" })}>
+          {ticket.status === "FINALIZADO" && canReadReport(user) && <a href={`/api/ordens/${ticket.id}/laudo`} className={buttonVariants({ variant: "outline" })}>
             <FileText aria-hidden="true" /> Baixar laudo
           </a>}
         </div>
@@ -95,15 +92,16 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
               {!invitedOnly && ticket.requesterType && <Detail label="Vínculo com o imóvel" value={requesterTypes[ticket.requesterType]} />}
               {ticket.requesterContact && <Detail label="WhatsApp do solicitante" value={ticket.requesterContact} />}
               <Detail label="Abertura" value={dateTime.format(ticket.createdAt)} />
+              {ticket.openedBy && <Detail label="Registrada por" value={ticket.openedBy} />}
               <Detail label="Prazo SLA" value={dateTime.format(ticket.slaDeadline)} />
               <Detail label="Responsabilidade" value={ticket.responsibility ? responsibilities[ticket.responsibility] : "A definir"} />
               {!invitedOnly && <Detail label="Prestador" value={ticket.assignedProvider?.name ?? "A definir"} />}
               {!invitedOnly && <Detail label="Período do serviço" value={scheduledStartAt
                 ? `${shortDate.format(scheduledStartAt)}${scheduledEndAt && scheduledEndAt.getTime() !== scheduledStartAt.getTime() ? ` a ${shortDate.format(scheduledEndAt)}` : ""}`
                 : "A definir na aprovação"} />}
-              {!invitedOnly && <Detail label="Responsável pelo pagamento" value={ticket.paymentPayer ? responsibilities[ticket.paymentPayer] : "A definir na aprovação"} />}
-              {!invitedOnly && <Detail label="Nota ou recibo" value={ticket.paymentDocument ? paymentDocuments[ticket.paymentDocument] : "A definir na aprovação"} />}
-              {!invitedOnly && <Detail label="Pagamento" value={ticket.paymentPaidAt
+              {showPayment && <Detail label="Responsável pelo pagamento" value={ticket.paymentPayer ? responsibilities[ticket.paymentPayer] : "A definir na aprovação"} />}
+              {showPayment && <Detail label="Nota ou recibo" value={ticket.paymentDocument ? paymentDocuments[ticket.paymentDocument] : "A definir na aprovação"} />}
+              {showPayment && <Detail label="Pagamento" value={ticket.paymentPaidAt
                 ? `Pago em ${dateTime.format(ticket.paymentPaidAt)}`
                 : ticket.status === "CONCLUIDO_VALIDACAO" ? "Pendente"
                   : ticket.status === "FINALIZADO" ? "Não registrado neste histórico" : "Aguardando término do serviço"} />}
@@ -117,7 +115,7 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
               {invitationsOpen && (availableProviders.length > 0
                 ? <InviteForm id={ticket.id} providers={availableProviders} />
                 : <p className="text-sm text-muted-foreground">Nenhum prestador disponível para um novo convite.{" "}
-                  <Link href="/equipe" className="font-medium text-primary hover:underline">Gerenciar prestadores</Link>
+                  {user.role === "ADMIN" && <Link href="/usuarios?perfil=PRESTADOR" className="font-medium text-primary hover:underline">Gerenciar prestadores</Link>}
                 </p>)}
               {ticket.status === "NOVO_CHAMADO" && <p className="text-sm text-muted-foreground">Mova a ordem para Em cotação para gerar convites.</p>}
               <ProviderInvitationList invitations={invitations} />
@@ -138,7 +136,7 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
             {attachmentStages.length > 0 && <div className="mt-4"><AttachmentForm id={ticket.id} stages={attachmentStages} /></div>}
           </Panel>
           {!invitedOnly && <Panel title="Linha do tempo">
-            <NoteForm id={ticket.id} internal={staff} />
+            {user.role !== "ATENDENTE" && <NoteForm id={ticket.id} internal={staff} />}
             <ol className="mt-6 space-y-5 border-l pl-4">
               {ticket.logs.map((log) => <li key={log.id} className="relative space-y-1">
                 <span className="absolute top-1.5 -left-[1.35rem] size-2.5 rounded-full border-2 border-card bg-primary ring-1 ring-primary/40" aria-hidden="true" />

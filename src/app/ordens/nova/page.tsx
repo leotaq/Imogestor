@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { OperationShell } from "@/components/operation-shell";
 import { NewOrderForm } from "@/components/order-forms";
 import { requireUser } from "@/lib/access";
-import { managementRoles } from "@/lib/roles";
+import { internalRoles, managementRoles } from "@/lib/roles";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { propertySearchLimit, searchNovabaseProperties } from "@/lib/novabase-catalog";
@@ -13,7 +13,8 @@ import { z } from "zod";
 export const metadata: Metadata = { title: "Nova ordem de serviço" };
 
 export default async function NewTicketPage({ searchParams }: { searchParams: Promise<{ imovel?: string }> }) {
-  const user = await requireUser(managementRoles);
+  const user = await requireUser(internalRoles);
+  const canEditProperties = managementRoles.includes(user.role);
   const search = z.string().trim().max(120).catch("").parse((await searchParams).imovel);
   const matches = await searchNovabaseProperties(search, propertySearchLimit + 1);
   const properties = matches.slice(0, propertySearchLimit);
@@ -37,8 +38,9 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
           </div>
           {matches.length > propertySearchLimit && <p className="mt-2 text-xs text-muted-foreground">Mostrando {propertySearchLimit} imóveis. Use a busca para encontrar outros registros do cadastro.</p>}
         </form>
-        {!properties.length && <p className="mb-4 text-sm text-muted-foreground">Nenhum imóvel encontrado para essa busca. Você pode cadastrá-lo abaixo.</p>}
-        <NewOrderForm key={search} properties={properties} />
+        {!properties.length && <p className="mb-4 text-sm text-muted-foreground">Nenhum imóvel encontrado. {canEditProperties
+          ? "Você pode cadastrá-lo abaixo." : "Confira a busca ou peça o cadastro ao gestor de locações."}</p>}
+        <NewOrderForm key={search} properties={properties} canEditProperties={canEditProperties} />
       </section>
     </OperationShell>
   );

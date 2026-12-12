@@ -3,6 +3,7 @@ import { accountIdentity, getAccountNames } from "@/lib/novabase-catalog";
 import { managesTickets, ticketScope, type Actor } from "@/lib/ticket-policy";
 
 export async function getTicketQuotes(user: Actor, id: string) {
+  if (user.role === "ATENDENTE") return [];
   const staff = managesTickets(user);
   const quotes = await getDatabase().quote.findMany({
     where: {

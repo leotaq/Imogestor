@@ -1,0 +1,156 @@
+import { useState, useTransition, type FormEvent } from "react";
+import { Dialog } from "radix-ui";
+import { X } from "lucide-react";
+import type { Role } from "@/generated/prisma/enums";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { minPasswordLength, maxPasswordLength } from "@/lib/credentials";
+import { roleDescriptions, roleLabels, roles } from "@/lib/roles";
+import { manageUser } from "./actions";
+
+export type Account = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  role: Role;
+  active: boolean;
+  linked: boolean;
+  blocked: boolean;
+  self: boolean;
+  hasHistory: boolean;
+  version: number;
+};
+
+export type Person = { id: string; name: string };
+export type Panel = { intent: "create"; role: Role }
+  | { intent: "edit" | "delete" | "activate" | "deactivate"; account: Account };
+
+const labels = {
+  create: ["Adicionar usuário", "Criar usuário"],
+  edit: ["Editar usuário", "Salvar alterações"],
+  delete: ["Excluir usuário?", "Excluir usuário"],
+  deactivate: ["Desativar acesso?", "Desativar acesso"],
+  activate: ["Reativar acesso?", "Reativar acesso"],
+};
+const field = "grid min-w-0 gap-1.5 text-sm font-medium";
+const select = "h-9 min-w-0 rounded-md border border-input bg-card px-2 text-sm shadow-xs focus-visible:outline-ring";
+
+function AccountFields({ account, initialRole, people }: {
+  account?: Account;
+  initialRole: Role;
+  people: Person[];
+}) {
+  const [role, setRole] = useState(initialRole);
+  const [personId, setPersonId] = useState("");
+  const provider = role === "PRESTADOR";
+  const legacyEmail = provider && account?.role === "PRESTADOR" && Boolean(account.email);
+  return <div className="grid gap-4">
+    <label className={field}>Perfil
+      {account?.self ? <>
+        <Input readOnly value={roleLabels[role]} />
+        <input type="hidden" name="role" value={role} />
+      </> : <select name="role" className={select} value={role} onChange={(event) => setRole(event.target.value as Role)}>
+        {roles.map((value) =>
+          <option key={value} value={value}>{roleLabels[value]}</option>)}
+      </select>}
+      <span className="text-xs font-normal text-muted-foreground">{roleDescriptions[role]}</span>
+    </label>
+    {!account && people.length > 0 && <label className={field}>Pessoa da equipe (opcional)
+      <select className={select} name="personId" value={personId} onChange={(event) => setPersonId(event.target.value)}>
+        <option value="">Cadastrar pelo nome</option>
+        {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+      </select>
+    </label>}
+    {!personId && <label className={field}>Nome completo
+      {account?.linked ? <>
+        <Input readOnly value={account.name} />
+        <span className="text-xs font-normal text-muted-foreground">O nome é atualizado pelo cadastro da imobiliária.</span>
+      </> : <Input name="name" defaultValue={account?.name} required minLength={3} maxLength={120} />}
+    </label>}
+    {(!provider || legacyEmail) && <label className={field}>
+      {legacyEmail ? "E-mail de acesso anterior (opcional)" : "E-mail de acesso"}
+      <Input type="email" name="email" autoComplete="off" defaultValue={account?.email ?? ""} required={!provider} maxLength={254} />
+    </label>}
+    <label className={field}>{provider ? "WhatsApp de acesso" : "WhatsApp (opcional)"}
+      <Input name="phone" type="tel" autoComplete="off" defaultValue={account?.phone ?? ""} maxLength={40}
+        required={provider} placeholder="(51) 99999-9999" />
+      {provider && account && account.role !== "PRESTADOR" && <span className="text-xs font-normal text-muted-foreground">
+        Ao salvar, o WhatsApp substituirá o e-mail de acesso.
+      </span>}
+    </label>
+    <label className={field}>{account ? "Nova senha (opcional)" : "Senha inicial"}
+      <Input type="password" name="password" autoComplete="new-password" required={!account}
+        minLength={minPasswordLength} maxLength={maxPasswordLength} />
+      <span className="text-xs font-normal text-muted-foreground">
+        {account && "Deixe em branco para manter a senha. "}Use de {minPasswordLength} a {maxPasswordLength} caracteres.
+      </span>
+    </label>
+    {account?.self && <p className="text-sm text-muted-foreground">Se você mudar seu e-mail ou senha, entre novamente com os novos dados.</p>}
+  </div>;
+}
+
+export function AccountDialog({ panel, people, close }: {
+  panel: Panel;
+  people: Person[];
+  close: (message?: string) => void;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+  const { intent } = panel;
+  const account = panel.intent === "create" ? undefined : panel.account;
+  const [title, submitLabel] = labels[intent];
+  const description = {
+    create: "Defina o perfil e os dados que a pessoa vai usar para entrar.",
+    edit: "Atualize os dados de acesso de " + account?.name + ".",
+    delete: "O acesso de " + account?.name + " será excluído permanentemente. Essa ação não pode ser desfeita.",
+    deactivate: account?.name + " perderá o acesso ao sistema. O histórico será preservado e você poderá reativar a conta.",
+    activate: account?.name + " poderá entrar novamente com a senha cadastrada.",
+  }[intent];
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const data = new FormData(event.currentTarget);
+    setError("");
+    startTransition(async () => {
+      try {
+        const result = await manageUser(data);
+        if (result.error) setError(result.error);
+        else close(result.success);
+      } catch {
+        setError("Não foi possível confirmar a mudança. Atualize a página e confira a conta.");
+      }
+    });
+  }
+
+  return <Dialog.Root open onOpenChange={(open) => { if (!open && !pending) close(); }}>
+    <Dialog.Portal>
+      <Dialog.Overlay className="fixed inset-0 z-40 bg-black/35" />
+      <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[92dvh] w-[min(30rem,calc(100%-2rem))] -translate-1/2 overflow-y-auto rounded-xl bg-card p-5 shadow-xl sm:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <Dialog.Title className="text-xl font-semibold tracking-tight">{title}</Dialog.Title>
+          <Dialog.Close asChild><Button aria-label="Fechar" size="icon-sm" variant="ghost" disabled={pending}><X /></Button></Dialog.Close>
+        </div>
+        <Dialog.Description className="mt-2 text-sm wrap-anywhere text-muted-foreground">{description}</Dialog.Description>
+        <form onSubmit={submit} className="mt-5 space-y-5">
+          <input type="hidden" name="intent" value={intent} />
+          {account && <>
+            <input type="hidden" name="id" value={account.id} />
+            <input type="hidden" name="version" value={account.version} />
+          </>}
+          {(intent === "edit" || intent === "create") && <AccountFields account={account}
+            initialRole={panel.intent === "create" ? panel.role : panel.account.role} people={people} />}
+          {intent === "delete" && account?.linked && <p className="text-sm">O cadastro na equipe da imobiliária será mantido.</p>}
+          {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">{error}</p>}
+          <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+            <Dialog.Close asChild><Button type="button" variant="outline" disabled={pending}>Cancelar</Button></Dialog.Close>
+            <Button type="submit" variant={intent === "delete" || intent === "deactivate" ? "destructive" : "default"} disabled={pending}>
+              {pending ? "Salvando…" : submitLabel}
+            </Button>
+          </div>
+        </form>
+      </Dialog.Content>
+    </Dialog.Portal>
+  </Dialog.Root>;
+}

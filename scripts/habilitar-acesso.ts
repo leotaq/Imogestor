@@ -5,7 +5,7 @@ import { emailSchema, minPasswordLength, maxPasswordLength, newPasswordSchema, w
 import { getNovabasePerson } from "../src/lib/novabase-catalog";
 import { hashPassword } from "../src/lib/password";
 
-const roles = ["ADMIN", "GESTOR", "SOLICITANTE", "PROPRIETARIO", "PRESTADOR"] as const;
+import { roles } from "../src/lib/roles";
 const inputSchema = z.object({
   identifier: z.string(),
   role: z.enum(roles),

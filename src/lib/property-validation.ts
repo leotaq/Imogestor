@@ -13,5 +13,3 @@ const propertyFields = {
 
 export const createPropertySchema = z.object(propertyFields);
 export const updatePropertySchema = z.object({ id: z.uuid(), ...propertyFields });
-
-export type PropertyInput = z.infer<typeof createPropertySchema>;

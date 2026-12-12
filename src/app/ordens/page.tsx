@@ -9,7 +9,8 @@ import { TicketTable } from "@/components/ticket-display";
 import { Kanban } from "@/components/kanban";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
-import { managesTickets, providerKanbanStatuses, ticketStatusFilter, transitionChoices } from "@/lib/ticket-policy";
+import { providerKanbanStatuses, ticketStatusFilter, transitionChoices } from "@/lib/ticket-policy";
+import { internalRoles } from "@/lib/roles";
 import { buildTicketFilter, currentTicketTime, hydrateTickets, ticketSummary } from "@/lib/ticket-queries";
 import { categories, statuses, urgencies } from "@/lib/tickets";
 import { ticketFilters } from "@/lib/ticket-validation";
@@ -26,23 +27,21 @@ const filterControls = [
 
 export default async function TicketsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
+  const internal = internalRoles.includes(user.role);
   const parsedFilters = ticketFilters.parse(await searchParams);
   const allowedStatuses = user.role === "PRESTADOR" ? providerKanbanStatuses : Object.keys(statuses) as TicketStatus[];
   const filters = {
     ...parsedFilters,
+    escopo: internal ? parsedFilters.escopo : undefined,
     status: parsedFilters.status && allowedStatuses.includes(parsedFilters.status) ? parsedFilters.status : undefined,
   };
-  const where = await buildTicketFilter(user, filters);
-  const boardBase = filters.view === "quadro"
-    ? await buildTicketFilter(user, { ...filters, status: undefined })
-    : where;
-  const boardConditions = Array.isArray(boardBase.AND) ? boardBase.AND : boardBase.AND ? [boardBase.AND] : [];
+  const where = await buildTicketFilter(user, filters.view === "quadro" ? { ...filters, status: undefined } : filters);
   const db = getDatabase();
   const now = currentTicketTime();
 
-  function filterUrl(view: "lista" | "quadro", page = 1) {
+  function filterUrl(view: "lista" | "quadro", page = 1, scope: "minhas" | "todas" = filters.escopo ?? "todas") {
     const params = new URLSearchParams();
-    const values = { ...filters, view, page };
+    const values = { ...filters, view, page, escopo: scope === "minhas" ? scope : undefined };
     for (const [key, value] of Object.entries(values)) {
       if (value && !(key === "page" && value === 1) && !(key === "view" && value === "lista")) params.set(key, String(value));
     }
@@ -51,10 +50,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
 
   const columns = filters.view === "quadro" ? await Promise.all(
     (filters.status ? [filters.status] : allowedStatuses).map(async (status) => {
-      const columnFilter = {
-        ...boardBase,
-        AND: [...boardConditions, ticketStatusFilter(user, status)],
-      };
+      const columnFilter = { AND: [where, ticketStatusFilter(user, status)] };
       const [tickets, total] = await Promise.all([
         db.ticket.findMany({
           where: columnFilter, orderBy: [{ slaDeadline: "asc" }, { id: "asc" }], take: columnSize,
@@ -87,13 +83,24 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Ordens de serviço</h1>
           <p className="mt-2 text-sm text-muted-foreground">{user.role === "PRESTADOR"
             ? "Veja seus convites para cotações abertas e as ordens atribuídas à sua conta."
+            : internal ? "Acompanhe a demanda da imobiliária ou veja as solicitações que você abriu."
             : "Consulte e acompanhe as ocorrências de manutenção."}</p>
         </div>
-        {managesTickets(user) && <NewTicketLink />}
+        {internal && <NewTicketLink />}
       </header>
+      {internal && <nav aria-label="Solicitações da equipe" className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-lg border bg-card p-1">
+        {(["todas", "minhas"] as const).map((scope) => {
+          const selected = scope === (filters.escopo ?? "todas");
+          return <Link key={scope} href={filterUrl(filters.view, 1, scope)} aria-current={selected ? "page" : undefined}
+            className={buttonVariants({ size: "sm", variant: selected ? "secondary" : "ghost", className: "text-xs sm:text-sm" })}>
+            {scope === "todas" ? "Todas as solicitações" : "Minhas solicitações"}
+          </Link>;
+        })}
+      </nav>}
       <section aria-label="Filtros" className="mb-5 rounded-xl border bg-card p-4 shadow-xs">
         <form key={filterUrl(filters.view)} action="/ordens" className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(10rem,1.8fr)_repeat(3,minmax(0,1fr))_auto]">
           {filters.view === "quadro" && <input type="hidden" name="view" value="quadro" />}
+          {filters.escopo && <input type="hidden" name="escopo" value={filters.escopo} />}
           <label className="grid gap-1.5 text-sm font-medium">
             Buscar
             <span className="relative">

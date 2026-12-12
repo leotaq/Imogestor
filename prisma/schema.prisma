@@ -10,6 +10,7 @@ datasource db {
 enum Role {
   ADMIN
   GESTOR
+  ATENDENTE
   SOLICITANTE
   PROPRIETARIO
   PRESTADOR
@@ -92,6 +93,7 @@ model User {
   phone        String?
   document     String?          @unique
   passwordHash String
+  sessionVersion Int            @default(0)
   role         Role
   specialties  TicketCategory[] @default([])
   active       Boolean          @default(true)
