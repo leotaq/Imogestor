@@ -36,6 +36,14 @@ npm run acesso:habilitar -- email@imobiliaria.example GESTOR UUID_DA_PESSOA
 
 Para habilitar um prestador vinculado pelo comando, informe o WhatsApp no primeiro argumento e o perfil `PRESTADOR`.
 
+## Painel de manutenção
+
+A equipe interna entra em /gestao. Os indicadores abrem a lista correspondente e podem se sobrepor. Uma ordem aberta pode também estar atrasada e pendente. As ordens abertas excluem canceladas e finalizadas. Serviços pendentes incluem chamados novos, cotação, aprovação e agendamento, até começar a execução. O atraso usa o prazo de atendimento da ordem. A visão de hoje considera apenas prazos ainda não vencidos. O gráfico conta entradas por dia de São Paulo, incluindo as que já foram encerradas.
+
+Na lista e no Kanban, combine a fila com busca, categoria, urgência e o filtro pessoal. No quadro, os atalhos levam à etapa escolhida. A abertura permite repetir a pesquisa do imóvel sem descartar o restante do formulário.
+
+Em /financeiro, administradores e gestores consultam aprovações de todo o período, exceto canceladas. A pagar inclui serviços terminados sem confirmação. O painel mostra somente o valor aprovado no mês atual. O controle de notas e recibos registra a referência e o recebimento no histórico interno. Reabrir uma pendência preserva o registro anterior. A confirmação de pagamento continua com o solicitante ou prestador autorizado.
+
 ## Persistência
 
 A migração `user_access_management` adiciona `sessionVersion` e concede ao papel de execução a permissão de excluir em `novo_gestor."User"`. O servidor confere o perfil do operador e os vínculos dentro da transação. A migração `attendant_role` adiciona `ATENDENTE` ao mesmo banco. No banco existente, o histórico de migrações é mantido pelo Supabase. Não reaplique as migrações iniciais pelo Prisma.

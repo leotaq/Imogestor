@@ -60,20 +60,28 @@ export function InviteForm({ id, providers }: { id: string; providers: { id: str
 
 export function ProviderQuoteForm({ id, quote }: { id: string; quote?: DisplayQuote }) {
   const [state, action, pending] = useActionState(submitQuote, {});
+  const [labor, setLabor] = useState(quote?.labor ?? "");
+  const [material, setMaterial] = useState(quote?.material ?? "");
+  const values = [labor, material].map(v => v.trim());
+  const valid = values.every(v => /^\d{1,9}(?:[,.]\d{1,2})?$/.test(v));
+  const total = values.reduce((n, v) => n + Math.round(Number(v.replace(",", ".")) * 100), 0);
   return (
     <form action={action} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className={labelClass}>Mão de obra (R$)<Input name="labor" inputMode="decimal" defaultValue={quote?.labor} placeholder="0,00" required /></label>
-        <label className={labelClass}>Materiais (R$)<Input name="material" inputMode="decimal" defaultValue={quote?.material} placeholder="0,00" required /></label>
+        <label className={labelClass}>Mão de obra (R$)<Input name="labor" inputMode="decimal" value={labor} onChange={e => setLabor(e.target.value)} placeholder="0,00" required /></label>
+        <label className={labelClass}>Materiais (R$)<Input name="material" inputMode="decimal" value={material} onChange={e => setMaterial(e.target.value)} placeholder="0,00" required /></label>
         <label className={labelClass}>Prazo estimado (dias)<Input name="estimatedDays" type="number" min={1} max={3650} defaultValue={quote?.estimatedDays} required /></label>
         <label className={labelClass}>Garantia (dias)<Input name="warrantyDays" type="number" min={0} max={3650} defaultValue={quote?.warrantyDays} required /></label>
       </div>
+      <output className="block rounded-lg bg-secondary p-3 text-sm font-semibold text-primary">
+        {valid && total > 0 ? "Total do orçamento · " + currency.format(total / 100) : "Informe os dois valores. Use 0,00 quando não houver custo."}
+      </output>
       <label className={labelClass}>Serviços e materiais incluídos
         <textarea name="description" minLength={10} maxLength={2000} rows={3} required defaultValue={quote?.description} className={selectClass} />
       </label>
       <Feedback feedback={state} />
-      <Button type="submit" disabled={pending}><Send aria-hidden="true" /> {pending ? "Enviando…" : quote ? "Revisar orçamento" : "Enviar orçamento"}</Button>
+      <Button type="submit" disabled={pending || !valid || total <= 0}><Send aria-hidden="true" /> {pending ? "Enviando…" : quote ? "Revisar orçamento" : "Enviar orçamento"}</Button>
     </form>
   );
 }

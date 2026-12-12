@@ -109,6 +109,7 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
             </dl>
           </Panel>
           {(staff || quotes.length > 0 || ticket.status === "EM_COTACAO" && user.role === "PRESTADOR") && <Panel title="Orçamentos">
+            {staff && publishable.length > 1 && <p className="mb-3 text-sm font-medium text-primary">Compare os valores, os prazos e a garantia. Os menores valores aparecem primeiro.</p>}
             {quotes.length > 0 && <div className="mb-4 grid gap-3 sm:grid-cols-2">{quotes.map((quote) => <QuoteCard key={quote.id} quote={quote} />)}</div>}
             {ticket.status === "EM_COTACAO" && user.role === "PRESTADOR" && <ProviderQuoteForm id={ticket.id} quote={quotes.find((quote) => quote.status === "PENDENTE")} />}
             {staff && <div className="mb-4 space-y-4">

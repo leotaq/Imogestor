@@ -28,6 +28,11 @@ export const mediaStages = { ABERTURA: "Abertura", ORCAMENTO: "Orçamento", EXEC
 export const slaHours = { BAIXA: 120, MEDIA: 72, ALTA: 24, EMERGENCIAL: 4 };
 export const closedStatuses: TicketStatus[] = ["FINALIZADO", "CANCELADO"];
 
+export const queues = {
+  abertas: "Ordens abertas", atrasadas: "Atrasadas", pendentes: "Serviços pendentes",
+  hoje: "Vencem hoje", urgentes: "Alta ou emergencial",
+};
+
 export const nextStatus: Partial<Record<TicketStatus, TicketStatus>> = {
   NOVO_CHAMADO: "EM_COTACAO",
   EM_COTACAO: "AGUARDANDO_APROVACAO",

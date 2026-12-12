@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { managesTickets } from "@/lib/ticket-policy";
+import { internalRoles } from "@/lib/roles";
 
 export default async function HomePage() {
   const session = await auth();
   if (!session?.user) redirect("/entrar");
-  redirect(managesTickets(session.user) ? "/gestao" : "/ordens");
+  redirect(internalRoles.includes(session.user.role) ? "/gestao" : "/ordens");
 }

@@ -5,11 +5,11 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, Paperclip, Upload } from "lucide-react";
 import type { Responsibility, TicketStatus } from "@/generated/prisma/enums";
-import { addTicketMedia, addTicketNote, createTicket, markTicketPayment, transitionTicket, updateTriage } from "@/app/ordens/actions";
+import { findProperties, addTicketMedia, addTicketNote, createTicket, markTicketPayment, transitionTicket, updateTriage } from "@/app/ordens/actions";
 import type { ActionFeedback } from "@/lib/ticket-write";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { categories, dateTime, mediaStages, requesterTypes, responsibilities, statuses, urgencies } from "@/lib/tickets";
+import { categories, dateTime, mediaStages, slaHours, requesterTypes, responsibilities, statuses, urgencies } from "@/lib/tickets";
 import { createTicketSchema, mediaAccept, uploadsSchema } from "@/lib/ticket-validation";
 import type { NovabaseProperty } from "@/lib/novabase-catalog";
 import { PropertyEditor } from "@/components/property-editor";
@@ -45,22 +45,48 @@ function fieldError(message?: string) {
   return message ? <span role="alert" className="text-xs text-destructive">{message}</span> : null;
 }
 
-export function NewOrderForm({ properties, canEditProperties }: { properties: NovabaseProperty[]; canEditProperties: boolean }) {
+export function NewOrderForm({ properties, canEditProperties, initialSearch, more }: { initialSearch: string; more: boolean; properties: NovabaseProperty[]; canEditProperties: boolean }) {
   const [state, action, pending] = useActionState(createTicket, {});
   const [uploadError, setUploadError] = useState("");
   const [catalog, setCatalog] = useState(properties);
+  const [limited, setLimited] = useState(more);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [editingProperty, setEditingProperty] = useState<NovabaseProperty | null | false>(false);
   const { register, handleSubmit, setValue, control, formState: { errors } } = useForm<z.input<typeof createTicketSchema>>({
     resolver: zodResolver(createTicketSchema),
     defaultValues: { propertyId: properties.length === 1 ? properties[0].id : "", urgency: "MEDIA" },
   });
+  const urgency = useWatch({ control, name: "urgency" });
+  const description = useWatch({ control, name: "description" }) ?? "";
   const selectedPropertyId = useWatch({ control, name: "propertyId" });
 
   return (
     <div className="space-y-5">
       <section className="space-y-3 rounded-lg border p-4" aria-label="Selecionar imóvel">
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          if (searching || editingProperty !== false || pending) return;
+          const term = String(new FormData(event.currentTarget).get("term") ?? "");
+          setSearching(true);
+          setSearchError("");
+          try {
+            const result = await findProperties(term);
+            setCatalog(result.rows);
+            setLimited(result.more);
+            setValue("propertyId", result.rows.length === 1 ? result.rows[0].id : "", { shouldValidate: result.rows.length === 1 });
+          } catch { setSearchError("Busca indisponível. Tente novamente."); }
+          finally { setSearching(false); }
+        }}>
+          <label className="text-sm font-semibold" htmlFor="imovel-busca">Buscar imóvel</label>
+          <div className="mt-2 flex gap-2">
+            <Input className="min-w-0 flex-1" name="term" id="imovel-busca" maxLength={120} defaultValue={initialSearch} placeholder="Código SAMI ou endereço" />
+            <Button type="submit" variant="outline" disabled={pending || searching || editingProperty !== false}>{searching ? "Buscando…" : "Buscar"}</Button>
+          </div>
+          <p role="status" className="mt-2 text-xs text-muted-foreground">{searchError || (limited ? "Mostrando os primeiros " + catalog.length + " imóveis. Refine a busca." : !catalog.length ? "Nenhum imóvel encontrado." : catalog.length === 1 ? "Imóvel selecionado. Confira o endereço." : catalog.length + " imóveis encontrados.")}</p>
+        </form>
         <Field label="Imóvel" id="ordem-imovel">
-          <select id="ordem-imovel" className={fieldClass} aria-invalid={Boolean(errors.propertyId)} value={selectedPropertyId ?? ""}
+          <select disabled={pending || searching || editingProperty !== false} id="ordem-imovel" className={fieldClass} aria-invalid={Boolean(errors.propertyId)} value={selectedPropertyId ?? ""}
             onChange={(event) => setValue("propertyId", event.target.value, { shouldValidate: true })}>
             <option value="">Selecione um imóvel</option>
             {catalog.map(({ id, address, code }) => <option value={id} key={id}>{code} · {address}</option>)}
@@ -68,8 +94,8 @@ export function NewOrderForm({ properties, canEditProperties }: { properties: No
           {fieldError(errors.propertyId && "Selecione um imóvel.")}
         </Field>
         {canEditProperties && <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => setEditingProperty(null)}>Adicionar imóvel</Button>
-          {selectedPropertyId && <Button type="button" variant="outline" onClick={() => {
+          <Button type="button" variant="outline" disabled={searching} onClick={() => setEditingProperty(null)}>Adicionar imóvel</Button>
+          {selectedPropertyId && <Button type="button" variant="outline" disabled={searching} onClick={() => {
             setEditingProperty(catalog.find(({ id }) => id === selectedPropertyId) ?? null);
           }}>Editar imóvel selecionado</Button>}
         </div>}
@@ -81,6 +107,7 @@ export function NewOrderForm({ properties, canEditProperties }: { properties: No
           }} />}
       </section>
       <form noValidate onSubmit={(event) => {
+        if (pending || searching || editingProperty !== false) { event.preventDefault(); return; }
         const data = new FormData(event.currentTarget);
         void handleSubmit(() => {
           setUploadError("");
@@ -125,17 +152,19 @@ export function NewOrderForm({ properties, canEditProperties }: { properties: No
         </Field>
         <Field label="Urgência" id="ordem-urgencia">
           <select id="ordem-urgencia" className={fieldClass} {...register("urgency")}><Options labels={urgencies} /></select>
+          <span className="text-xs text-muted-foreground">Prazo de atendimento de {slaHours[urgency]} horas a partir da abertura.</span>
         </Field>
       </div>
       <Field label="Descrição do problema" id="ordem-descricao">
         <textarea id="ordem-descricao" rows={5} maxLength={4000} aria-invalid={Boolean(errors.description)} className={fieldClass}
           placeholder="Descreva o que aconteceu e onde o problema ocorre." {...register("description")} />
+        <span className="text-xs text-muted-foreground">{description.trim().length < 15 ? `Faltam ${15 - description.trim().length} caracteres` : `${description.length} / 4000`}</span>
         {fieldError(errors.description?.message)}
       </Field>
       <FileField />
       {uploadError && <Feedback state={{ error: uploadError }} />}
       <Feedback state={state} />
-      <Button type="submit" className="h-11 w-full sm:w-auto sm:px-5" disabled={pending}>
+      <Button type="submit" className="h-11 w-full sm:w-auto sm:px-5" disabled={pending || searching || editingProperty !== false}>
         {pending ? "Abrindo ordem…" : "Abrir ordem de serviço"} <ArrowRight aria-hidden="true" />
       </Button>
       </form>

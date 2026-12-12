@@ -10,9 +10,9 @@ import { Kanban } from "@/components/kanban";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { providerKanbanStatuses, ticketStatusFilter, transitionChoices } from "@/lib/ticket-policy";
-import { internalRoles } from "@/lib/roles";
+import { internalRoles, managementRoles } from "@/lib/roles";
 import { buildTicketFilter, currentTicketTime, hydrateTickets, ticketSummary } from "@/lib/ticket-queries";
-import { categories, statuses, urgencies } from "@/lib/tickets";
+import { categories, statuses, urgencies, queues, parseSaoPauloDate, shortDate } from "@/lib/tickets";
 import { ticketFilters } from "@/lib/ticket-validation";
 
 export const metadata: Metadata = { title: "Ordens de serviço" };
@@ -48,6 +48,12 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
     return params.size ? `/ordens?${params}` : "/ordens";
   }
 
+  function listUrl(status: TicketStatus) {
+    const params = new URLSearchParams(filterUrl("lista").split("?")[1]);
+    params.set("status", status);
+    return "/ordens?" + params;
+  }
+
   const columns = filters.view === "quadro" ? await Promise.all(
     (filters.status ? [filters.status] : allowedStatuses).map(async (status) => {
       const columnFilter = { AND: [where, ticketStatusFilter(user, status)] };
@@ -55,14 +61,17 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
         db.ticket.findMany({
           where: columnFilter, orderBy: [{ slaDeadline: "asc" }, { id: "asc" }], take: columnSize,
           select: {
-            ...ticketSummary, assignedProviderId: true, requesterId: true,
+            ...ticketSummary, assignedProviderId: true, requesterId: true, responsibility: true,
             quotes: { where: { providerId: user.id, status: "PENDENTE" }, select: { id: true } },
           },
         }),
         db.ticket.count({ where: columnFilter }),
       ]);
-      return { status, total, tickets: (await hydrateTickets(tickets)).map(({ assignedProviderId, requesterId, quotes, ...ticket }) => ({
+      return { status, total, listHref: listUrl(status), tickets: (await hydrateTickets(tickets)).map(({ assignedProviderId, requesterId, responsibility, quotes, ...ticket }) => ({
         ...ticket,
+        prerequisite: !managementRoles.includes(user.role) ? null
+          : ticket.status === "NOVO_CHAMADO" && !responsibility ? "Definir responsabilidade"
+          : ticket.status === "APROVADO_AGENDAMENTO" && (!ticket.scheduledStartAt || !ticket.scheduledEndAt || !assignedProviderId) ? "Conferir agendamento" : null,
         boardStatus: user.role === "PRESTADOR" && ticket.status === "EM_COTACAO" && quotes.length ? "AGUARDANDO_APROVACAO" : status,
         destinations: transitionChoices(user, { status: ticket.status, assignedProviderId, requesterId }),
       })) };
@@ -73,7 +82,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(filters.page, pages);
   const tickets = columns ? [] : await hydrateTickets(await db.ticket.findMany({
-    where, select: ticketSummary, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
+    where, select: ticketSummary, orderBy: filters.fila ? [{ slaDeadline: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
   }));
 
   return (
@@ -97,8 +106,21 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           </Link>;
         })}
       </nav>}
+      {internal && <nav aria-label="Filas de trabalho" className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium">
+        {Object.entries(queues).map(([key,label]) => {
+          const params = new URLSearchParams(filterUrl(filters.view).split("?")[1]);
+          params.delete("status");
+          if (filters.fila === key) params.delete("fila");
+          else params.set("fila", key);
+          return <Link key={key} aria-current={filters.fila === key ? "page" : undefined} href={"/ordens?" + params}
+            className="rounded-full border bg-card px-3 py-2 hover:border-primary aria-[current]:bg-primary aria-[current]:text-primary-foreground">{label}</Link>;
+        })}
+      </nav>}
+      {filters.dia && <p className="mb-3 text-sm font-semibold">Registradas em {shortDate.format(parseSaoPauloDate(filters.dia)!)} · {filters.dia.slice(0,4)}</p>}
       <section aria-label="Filtros" className="mb-5 rounded-xl border bg-card p-4 shadow-xs">
         <form key={filterUrl(filters.view)} action="/ordens" className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(10rem,1.8fr)_repeat(3,minmax(0,1fr))_auto]">
+          {filters.dia && <input type="hidden" name="dia" value={filters.dia} />}
+          {filters.fila && <input type="hidden" name="fila" value={filters.fila} />}
           {filters.view === "quadro" && <input type="hidden" name="view" value="quadro" />}
           {filters.escopo && <input type="hidden" name="escopo" value={filters.escopo} />}
           <label className="grid gap-1.5 text-sm font-medium">

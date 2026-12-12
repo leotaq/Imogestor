@@ -1,7 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { internalRoles } from "@/lib/roles";
 import { getDatabase } from "@/lib/db";
 import { type Actor, ticketScope, ticketStatusFilter, managesTickets, ticketLogScope, ticketMediaScope } from "@/lib/ticket-policy";
-import { closedStatuses, saoPauloParts } from "@/lib/tickets";
+import { closedStatuses, saoPauloParts, saoPauloDateInput, parseSaoPauloDate } from "@/lib/tickets";
 import type { ticketFilters } from "@/lib/ticket-validation";
 import type { z } from "zod";
 import { accountIdentity, getAccountNames, getNovabaseProperties, searchNovabaseProperties, type NovabaseProperty } from "@/lib/novabase-catalog";
@@ -53,7 +54,9 @@ export async function buildTicketFilter(user: Actor, filters: z.infer<typeof tic
 
   return {
     category, urgency,
-    AND: [ticketScope(user, filters.escopo === "minhas"), ...(status ? [ticketStatusFilter(user, status)] : []), ...(q ? [{ OR: [
+    AND: [ticketScope(user, filters.escopo === "minhas"),
+      ...(filters.fila ? [queueConditions(new Date())[filters.fila]] : []),
+      ...(filters.dia ? [createdOn(parseSaoPauloDate(filters.dia)!)] : []), ...(status ? [ticketStatusFilter(user, status)] : []), ...(q ? [{ OR: [
       { protocol: contains }, { description: contains }, { property: { title: contains } },
       { property: { code: contains } },
       { sourcePropertyId: { in: propertyIds } },
@@ -61,32 +64,60 @@ export async function buildTicketFilter(user: Actor, filters: z.infer<typeof tic
   };
 }
 
-const openTickets = { notIn: closedStatuses };
+const day = 86_400_000;
 
-export async function getDashboard() {
+function createdOn(start: Date) {
+  return { createdAt: { gte: start, lt: new Date(start.getTime() + day) } };
+}
+
+export function queueConditions(now: Date) {
+  const tomorrow = new Date(parseSaoPauloDate(saoPauloDateInput(now))!.getTime() + day);
+  const open = { status: { notIn: closedStatuses } };
+  return {
+    abertas: open,
+    atrasadas: { ...open, slaDeadline: { lt: now } },
+    hoje: { ...open, slaDeadline: { gte: now, lt: tomorrow } },
+    pendentes: { status: { in: ["NOVO_CHAMADO", "EM_COTACAO", "AGUARDANDO_APROVACAO", "APROVADO_AGENDAMENTO"] } },
+    urgentes: { ...open, urgency: { in: ["ALTA", "EMERGENCIAL"] } },
+  } satisfies Record<string, Prisma.TicketWhereInput>;
+}
+
+export async function getDashboard(user: Actor) {
+  if (!internalRoles.includes(user.role)) throw new Error("Painel restrito à equipe interna.");
   const db = getDatabase();
   const now = new Date();
   const { year, month } = saoPauloParts(now);
   const monthStart = new Date(Date.UTC(year, month - 1, 1, 3));
   const monthEnd = new Date(Date.UTC(year, month, 1, 3));
-
-  const [open, overdue, awaiting, spent, pending, distribution] = await Promise.all([
-    db.ticket.count({ where: { status: openTickets } }),
-    db.ticket.count({ where: { status: openTickets, slaDeadline: { lt: now } } }),
-    db.ticket.count({ where: { status: "AGUARDANDO_APROVACAO" } }),
-    db.quote.aggregate({
+  const today = parseSaoPauloDate(saoPauloDateInput(now))!;
+  const days = Array.from({ length: 7 }, (_, i) => new Date(today.getTime() - (6 - i) * day));
+  const queues = queueConditions(now);
+  const [overdue, due, urgent, spent, pending, distribution, entries] = await Promise.all([
+    db.ticket.count({ where: queues.atrasadas }),
+    db.ticket.count({ where: queues.hoje }),
+    db.ticket.count({ where: queues.urgentes }),
+    managesTickets(user) ? db.quote.aggregate({
       where: { status: "APROVADO", approvedAt: { gte: monthStart, lt: monthEnd }, ticket: { status: { not: "CANCELADO" } } },
       _sum: { totalCost: true },
-    }),
+    }) : null,
     db.ticket.findMany({
-      where: { status: openTickets },
-      select: ticketSummary,
-      orderBy: [{ slaDeadline: "asc" }, { protocol: "asc" }],
-      take: 6,
+      where: queues.abertas, select: ticketSummary,
+      orderBy: [{ slaDeadline: "asc" }, { protocol: "asc" }], take: 6,
     }),
     db.ticket.groupBy({ by: ["status"], _count: { _all: true } }),
+    db.ticket.findMany({
+      where: { createdAt: { gte: days[0], lt: new Date(today.getTime() + day) } },
+      select: { createdAt: true },
+    }),
   ]);
-  return { open, overdue, awaiting, spent: Number(spent._sum.totalCost ?? 0), pending: await hydrateTickets(pending), distribution, now: now.getTime() };
+  const counts = days.map(() => 0);
+  for (const { createdAt } of entries) {
+    counts[Math.floor((createdAt.getTime() - days[0].getTime()) / day)]++;
+  }
+  const open = distribution.reduce((n, g) => n + (closedStatuses.includes(g.status) ? 0 : g._count._all), 0);
+  const waiting = distribution.reduce((n, g) => n + (queues.pendentes.status.in.some(s => s === g.status) ? g._count._all : 0), 0);
+  return { open, overdue, due, urgent, waiting, spent: spent ? Number(spent._sum.totalCost ?? 0) : null,
+    pending: await hydrateTickets(pending), distribution, now: now.getTime(), days, counts };
 }
 
 export async function getTicket(user: Actor, id: string) {

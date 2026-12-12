@@ -45,3 +45,15 @@
     @apply min-h-svh bg-background font-sans text-foreground antialiased;
   }
 }
+
+@media (max-width: 639px) {
+  main :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea) {
+    font-size: 16px;
+    min-width: 0;
+  }
+  main :is(button:not([role="switch"]), select, input:not([type="checkbox"], [type="radio"], [type="hidden"])) {
+    min-height: 44px;
+  }
+  main :is(section, fieldset, form, label, select, article) { min-width: 0; }
+  main :is(p, h1, h2, h3, dd) { overflow-wrap: anywhere; }
+}

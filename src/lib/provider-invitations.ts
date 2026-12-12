@@ -10,12 +10,13 @@ export type ProviderInvitation = {
   createdAt: string;
   link: string | null;
   whatsapp: string | null;
+  protocol: string;
   hasQuote: boolean;
 };
 
 function publicInvitationUrl(invitationId: string) {
   const relative = invitationDestination(invitationId);
-  const origin = process.env.PUBLIC_APP_URL || process.env.AUTH_URL;
+  const origin = process.env.PUBLIC_APP_URL || (process.env.VERCEL ? undefined : process.env.AUTH_URL);
   const url = origin ? URL.parse(relative, origin) : null;
   return url && (url.protocol === "https:" || url.protocol === "http:") ? url.href : relative;
 }
@@ -44,11 +45,9 @@ export async function getProviderInvitations(ticketId: string, protocol: string)
     const link = active && open ? publicInvitationUrl(invitationId) : null;
     const number = /^\+[1-9][0-9]{7,14}$/.test(provider.phone ?? "") ? provider.phone?.slice(1) : null;
     const name = person?.name ?? provider.name;
-    const whatsapp = number && link && URL.canParse(link)
-      ? `https://wa.me/${number}?text=${encodeURIComponent(`Olá, ${name}! Você foi convidado a enviar um orçamento para a ordem ${protocol} no Novo Gestor. Entre com sua conta para acessar: ${link}`)}`
-      : null;
+    const whatsapp = number && link ? number : null;
     return {
-      id: invitationId, providerId, name, createdAt: createdAt.toISOString(), link, whatsapp,
+      id: invitationId, providerId, name, protocol, createdAt: createdAt.toISOString(), link, whatsapp,
       hasQuote: quoted.has(providerId),
     };
   });

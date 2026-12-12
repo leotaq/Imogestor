@@ -20,11 +20,14 @@ export function UrgencyBadge({ urgency }: { urgency: Urgency }) {
 
 export function TicketDeadline({ ticket, now }: { ticket: Pick<TicketSummary, "status" | "slaDeadline">; now: number }) {
   const overdue = !closedStatuses.includes(ticket.status) && ticket.slaDeadline.getTime() < now;
+  const difference = Math.abs(ticket.slaDeadline.getTime() - now) / 3_600_000;
+  const hours = overdue ? Math.floor(difference) : Math.ceil(difference);
+  const elapsed = hours === 0 ? "menos de 1 h" : hours < 24 ? hours + " h" : Math.floor(hours / 24) + " d";
   return <span title={dateTime.format(ticket.slaDeadline)} className={cn(
-    "inline-flex items-center gap-1.5 text-xs font-medium", overdue ? "text-destructive" : "text-muted-foreground",
+    "inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap", overdue ? "text-destructive" : "text-muted-foreground",
   )}>
     <Clock3 className="size-3.5" aria-hidden="true" />
-    {overdue ? "SLA atrasado" : shortDate.format(ticket.slaDeadline)}
+    {closedStatuses.includes(ticket.status) ? "Encerrada" : overdue ? "Atraso de " + elapsed : hours <= 24 ? "Vence em até " + hours + " h" : shortDate.format(ticket.slaDeadline)}
   </span>;
 }
 
@@ -68,7 +71,7 @@ export function TicketTable({ tickets, now, compact = false }: { tickets: Ticket
             <span className="block text-sm">{ticket.property.title}</span>
             <span className="flex flex-wrap items-center gap-2">
               <StatusBadge status={ticket.status} />
-              {!compact && <UrgencyBadge urgency={ticket.urgency} />}
+              <UrgencyBadge urgency={ticket.urgency} />
               <TicketDeadline ticket={ticket} now={now} />
             </span>
           </Link>

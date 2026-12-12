@@ -16,6 +16,7 @@ export function actionError(error: unknown): ActionFeedback {
 
 export function refreshTicket(id: string) {
   revalidatePath("/gestao");
+  revalidatePath("/financeiro");
   revalidatePath("/ordens");
   revalidatePath(`/ordens/${id}`);
   revalidatePath("/imoveis", "layout");

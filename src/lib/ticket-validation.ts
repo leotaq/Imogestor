@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { categories, responsibilities, statuses, urgencies } from "@/lib/tickets";
+import { categories, queues, parseSaoPauloDate, responsibilities, statuses, urgencies } from "@/lib/tickets";
 
 export const ticketId = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/);
 const categoryEnum = z.enum(Object.keys(categories) as (keyof typeof categories)[]);
@@ -22,6 +22,8 @@ export const createTicketSchema = z.object({
 });
 
 export const ticketFilters = z.object({
+  fila: z.enum(Object.keys(queues) as (keyof typeof queues)[]).optional().catch(undefined),
+  dia: z.string().refine((s) => Boolean(parseSaoPauloDate(s))).optional().catch(undefined),
   escopo: z.literal("minhas").optional().catch(undefined),
   q: z.string().trim().max(120).catch("").default(""),
   status: statusEnum.optional().catch(undefined),

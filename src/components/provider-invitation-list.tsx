@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Copy, MessageCircle } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dateTime } from "@/lib/tickets";
 import type { ProviderInvitation } from "@/lib/provider-invitations";
@@ -10,6 +10,14 @@ import type { ProviderInvitation } from "@/lib/provider-invitations";
 function InvitationRow({ invitation }: { invitation: ProviderInvitation }) {
   const field = useRef<HTMLInputElement>(null);
   const [feedback, setFeedback] = useState("");
+
+  function share() {
+    if (!invitation.link || !invitation.whatsapp) return;
+    const url = new URL(invitation.link, window.location.origin);
+    const message = "Olá, " + invitation.name + "! " + (invitation.hasQuote ? "Confira seu orçamento" : "Envie seu orçamento")
+      + " para a ordem " + invitation.protocol + " no Novo Gestor. Entre com sua conta pelo link " + url.href;
+    window.open("https://wa.me/" + invitation.whatsapp + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
+  }
 
   async function copyLink() {
     if (!invitation.link) return;
@@ -39,10 +47,9 @@ function InvitationRow({ invitation }: { invitation: ProviderInvitation }) {
         onFocus={(event) => event.currentTarget.select()} className="text-xs" />
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={copyLink}><Copy aria-hidden="true" /> Copiar link</Button>
-        {invitation.whatsapp && <a href={invitation.whatsapp} target="_blank" rel="noreferrer"
-          className={buttonVariants({ variant: "outline", size: "sm" })}>
+        {invitation.whatsapp && <Button type="button" variant="outline" size="sm" onClick={share}>
           <MessageCircle aria-hidden="true" /> Abrir WhatsApp
-        </a>}
+        </Button>}
       </div>
       {feedback && <p role="status" className="text-xs text-primary">{feedback}</p>}
     </div>}
@@ -50,10 +57,19 @@ function InvitationRow({ invitation }: { invitation: ProviderInvitation }) {
 }
 
 export function ProviderInvitationList({ invitations }: { invitations: ProviderInvitation[] }) {
+  const [waitingOnly, setWaitingOnly] = useState(false);
+  const waiting = invitations.filter(item => item.link && !item.hasQuote);
+  const filtered = waitingOnly && waiting.length ? waiting : invitations;
   return <div className="space-y-2">
     <h3 className="text-sm font-semibold">Prestadores convidados</h3>
+    {invitations.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <span>{invitations.filter(item => item.hasQuote).length} de {invitations.length} responderam</span>
+      {waiting.length > 0 && <Button type="button" variant="outline" aria-pressed={waitingOnly} onClick={() => setWaitingOnly(!waitingOnly)}>
+        {waitingOnly ? "Ver todos" : "Aguardando resposta · " + waiting.length}
+      </Button>}
+    </div>}
     {invitations.length ? <ul aria-label="Prestadores convidados" className="space-y-2">
-      {invitations.map((invitation) => <InvitationRow key={invitation.id} invitation={invitation} />)}
+      {filtered.map((invitation) => <InvitationRow key={invitation.id} invitation={invitation} />)}
     </ul> : <p className="text-sm text-muted-foreground">Nenhum prestador convidado para esta cotação.</p>}
   </div>;
 }

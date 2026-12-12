@@ -7,10 +7,17 @@ import { attachmentStagesFor, managesTickets, transitionChoices } from "@/lib/ti
 import { internalRoles, managementRoles } from "@/lib/roles";
 import { closedStatuses, mediaStages, responsibilities, slaHours, statuses } from "@/lib/tickets";
 import { auditSchema, createTicketSchema, ticketId, transitionSchema, triageSchema, uploadStage } from "@/lib/ticket-validation";
-import { getNovabasePerson, getNovabaseProperties } from "@/lib/novabase-catalog";
+import { getNovabasePerson, getNovabaseProperties, propertySearchLimit, searchNovabaseProperties } from "@/lib/novabase-catalog";
 import { z } from "zod";
 
 import { actionError, lockedTicket, nextProtocol, OperationError, refreshTicket, saveMedia, type ActionFeedback } from "@/lib/ticket-write";
+
+export async function findProperties(term: string) {
+  await requireUser(internalRoles);
+  const search = z.string().trim().max(120).parse(term);
+  const rows = await searchNovabaseProperties(search, propertySearchLimit + 1);
+  return { rows: rows.slice(0, propertySearchLimit), more: rows.length > propertySearchLimit };
+}
 
 export async function createTicket(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
   const user = await requireUser(internalRoles);

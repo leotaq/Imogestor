@@ -6,7 +6,7 @@ import { Brand } from "@/components/brand";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
-import { managementRoles, roleLabels } from "@/lib/roles";
+import { internalRoles, roleLabels } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Minha conta" };
 
@@ -35,8 +35,8 @@ export default async function AccountPage() {
           {provider?.phone && <div className="min-w-0"><dt className="text-sm text-muted-foreground">Telefone (WhatsApp)</dt><dd className="mt-1 break-words">{provider.phone}</dd></div>}
           <div><dt className="text-sm text-muted-foreground">Perfil</dt><dd className="mt-1 font-medium">{roleLabels[user.role]}</dd></div>
         </dl>
-        <Link href={managementRoles.includes(user.role) ? "/gestao" : "/ordens"} className={buttonVariants({ className: "mt-6" })}>
-          {managementRoles.includes(user.role) ? "Área de gestão" : user.role === "ATENDENTE" ? "Ordens de serviço" : "Minhas ordens de serviço"}
+        <Link href={internalRoles.includes(user.role) ? "/gestao" : "/ordens"} className={buttonVariants({ className: "mt-6" })}>
+          {internalRoles.includes(user.role) ? "Visão geral" : "Minhas ordens de serviço"}
         </Link>
       </section>
     </main>
