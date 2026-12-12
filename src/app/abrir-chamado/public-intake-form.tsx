@@ -4,7 +4,8 @@ import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { categories, requesterTypes, urgencies } from "@/lib/tickets";
-import { mediaAccept, uploadsSchema } from "@/lib/ticket-validation";
+import { MediaField } from "@/components/media-field";
+import { uploadsSchema } from "@/lib/ticket-validation";
 import { submitPublicTicket } from "./actions";
 
 const field = "grid gap-1.5 text-sm font-medium";
@@ -12,6 +13,7 @@ const control = "min-w-0 rounded-lg border bg-card px-3 py-2.5 text-base focus-v
 
 export function PublicIntakeForm() {
   const [state, action, pending] = useActionState(submitPublicTicket, {});
+  const [blocked, setBlocked] = useState(false);
   const [uploadError, setUploadError] = useState(false);
   if (state.protocol) return <section className="rounded-xl border bg-card p-5" aria-live="polite">
     <h2 className="text-xl font-semibold">Chamado recebido</h2>
@@ -25,7 +27,7 @@ export function PublicIntakeForm() {
       const files = data.getAll("files").filter((file) => file instanceof File && (file.size || file.name));
       const invalid = !uploadsSchema.safeParse(files).success;
       setUploadError(invalid);
-      if (invalid || pending) return;
+      if (invalid || pending || blocked) return;
       if (!files.length) data.delete("files");
       startTransition(() => action(data));
     }} className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
@@ -58,14 +60,11 @@ export function PublicIntakeForm() {
       <label className={field}>Descrição do problema
         <textarea className={control} name="description" minLength={15} maxLength={4000} rows={4} required />
       </label>
-      <label className={field}>Fotos ou vídeos (opcional)
-        <Input name="files" type="file" accept={mediaAccept} multiple className="h-auto min-h-10 overflow-hidden py-2" />
-      </label>
-      <p className="text-xs text-muted-foreground">Até 5 arquivos, com máximo de 10 MB por arquivo e 25 MB no total.</p>
+      <MediaField onBlocked={setBlocked} disabled={pending} />
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" defaultValue="" />
       {uploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-destructive">Confira a quantidade e o tamanho dos arquivos.</p>}
       {state.error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" disabled={pending} className="h-11 w-full sm:w-auto">{pending ? "Enviando…" : "Enviar chamado"}</Button>
+      <Button type="submit" disabled={pending || blocked} className="h-11 w-full sm:w-auto">{pending ? "Enviando…" : "Enviar chamado"}</Button>
     </form>
   );
 }

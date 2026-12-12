@@ -1,16 +1,17 @@
 "use client";
 
-import { startTransition, useActionState, useId, useState, type ReactNode } from "react";
+import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Paperclip, Upload } from "lucide-react";
+import { ArrowRight, Upload } from "lucide-react";
 import type { Responsibility, TicketStatus } from "@/generated/prisma/enums";
 import { findProperties, addTicketMedia, addTicketNote, createTicket, markTicketPayment, transitionTicket, updateTriage } from "@/app/ordens/actions";
 import type { ActionFeedback } from "@/lib/ticket-write";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { categories, dateTime, mediaStages, slaHours, requesterTypes, responsibilities, statuses, urgencies } from "@/lib/tickets";
-import { createTicketSchema, mediaAccept, uploadsSchema } from "@/lib/ticket-validation";
+import { MediaField } from "@/components/media-field";
+import { createTicketSchema, uploadsSchema } from "@/lib/ticket-validation";
 import type { NovabaseProperty } from "@/lib/novabase-catalog";
 import { PropertyEditor } from "@/components/property-editor";
 import type { z } from "zod";
@@ -30,23 +31,13 @@ function Field({ label, id, children }: { label: string; id: string; children: R
   return <div className="grid gap-1.5 text-sm font-medium"><label htmlFor={id}>{label}</label>{children}</div>;
 }
 
-function FileField() {
-  const id = useId();
-  return (
-    <div className="grid gap-2 rounded-xl border border-dashed bg-secondary/40 p-3.5 text-sm">
-      <label htmlFor={id} className="flex items-center gap-2 font-medium"><Paperclip className="size-4 text-primary" aria-hidden="true" /> Fotos e vídeos</label>
-      <span id={`${id}-limites`} className="text-xs text-muted-foreground">JPEG, PNG, WebP, MP4 e WebM. Até 5 arquivos, 10 MB por arquivo e 25 MB no total.</span>
-      <Input id={id} aria-describedby={`${id}-limites`} name="files" type="file" multiple accept={mediaAccept} className="h-auto min-h-10 overflow-hidden px-2 py-2 text-xs file:mr-3 file:font-semibold file:text-primary" />
-    </div>
-  );
-}
-
 function fieldError(message?: string) {
   return message ? <span role="alert" className="text-xs text-destructive">{message}</span> : null;
 }
 
 export function NewOrderForm({ properties, canEditProperties, initialSearch, more }: { initialSearch: string; more: boolean; properties: NovabaseProperty[]; canEditProperties: boolean }) {
   const [state, action, pending] = useActionState(createTicket, {});
+  const [blocked, setBlocked] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [catalog, setCatalog] = useState(properties);
   const [limited, setLimited] = useState(more);
@@ -107,7 +98,7 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
           }} />}
       </section>
       <form noValidate onSubmit={(event) => {
-        if (pending || searching || editingProperty !== false) { event.preventDefault(); return; }
+        if (blocked || pending || searching || editingProperty !== false) { event.preventDefault(); return; }
         const data = new FormData(event.currentTarget);
         void handleSubmit(() => {
           setUploadError("");
@@ -161,10 +152,10 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
         <span className="text-xs text-muted-foreground">{description.trim().length < 15 ? `Faltam ${15 - description.trim().length} caracteres` : `${description.length} / 4000`}</span>
         {fieldError(errors.description?.message)}
       </Field>
-      <FileField />
+      <MediaField onBlocked={setBlocked} disabled={pending} />
       {uploadError && <Feedback state={{ error: uploadError }} />}
       <Feedback state={state} />
-      <Button type="submit" className="h-11 w-full sm:w-auto sm:px-5" disabled={pending || searching || editingProperty !== false}>
+      <Button type="submit" className="h-11 w-full sm:w-auto sm:px-5" disabled={blocked || pending || searching || editingProperty !== false}>
         {pending ? "Abrindo ordem…" : "Abrir ordem de serviço"} <ArrowRight aria-hidden="true" />
       </Button>
       </form>
@@ -269,11 +260,12 @@ export function NoteForm({ id, internal }: { id: string; internal: boolean }) {
 
 export function AttachmentForm({ id, stages }: { id: string; stages: (keyof typeof mediaStages)[] }) {
   const [state, action, pending] = useActionState(addTicketMedia, {});
+  const [blocked, setBlocked] = useState(false);
   const [uploadError, setUploadError] = useState("");
   return (
     <form action={action} onSubmit={(event) => {
       const selected = new FormData(event.currentTarget).getAll("files").filter((file) => file instanceof File && (file.name || file.size));
-      if (!selected.length || !uploadsSchema.safeParse(selected).success) {
+      if (blocked || !selected.length || !uploadsSchema.safeParse(selected).success) {
         event.preventDefault();
         setUploadError("Selecione arquivos dentro dos limites de tamanho e quantidade.");
       } else setUploadError("");
@@ -284,10 +276,10 @@ export function AttachmentForm({ id, stages }: { id: string; stages: (keyof type
           {stages.map((stage) => <option key={stage} value={stage}>{mediaStages[stage]}</option>)}
         </select>
       </Field>
-      <FileField />
+      <MediaField onBlocked={setBlocked} disabled={pending} />
       {uploadError && <Feedback state={{ error: uploadError }} />}
       <Feedback state={state} />
-      <Button type="submit" variant="outline" disabled={pending}><Upload aria-hidden="true" /> {pending ? "Enviando…" : "Adicionar anexos"}</Button>
+      <Button type="submit" variant="outline" disabled={blocked || pending}><Upload aria-hidden="true" /> {pending ? "Enviando…" : "Adicionar anexos"}</Button>
     </form>
   );
 }
