@@ -55,6 +55,7 @@ export async function buildTicketFilter(user: Actor, filters: z.infer<typeof tic
   return {
     category, urgency,
     AND: [ticketScope(user, filters.escopo === "minhas"),
+      ...(filters.contato && internalRoles.includes(user.role) ? [{ contactId: filters.contato }] : []),
       ...(filters.fila ? [queueConditions(new Date())[filters.fila]] : []),
       ...(filters.dia ? [createdOn(parseSaoPauloDate(filters.dia)!)] : []), ...(status ? [ticketStatusFilter(user, status)] : []), ...(q ? [{ OR: [
       { protocol: contains }, { description: contains }, { property: { title: contains } },
@@ -127,6 +128,7 @@ export async function getTicket(user: Actor, id: string) {
       ...ticketSummary,
       assignedProvider: { select: accountIdentity },
       assignedProviderId: true, requesterId: true, requesterName: true, responsibility: true,
+      contactId: managesTickets(user),
       requesterType: true,
       scheduledAt: true, scheduledStartAt: true, scheduledEndAt: true,
       paymentPayer: true, paymentDocument: true, paymentPaidAt: true, finalizedAt: true,

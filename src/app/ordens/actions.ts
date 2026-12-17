@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { resolveContact } from "@/lib/contacts";
 import { redirect } from "next/navigation";
 import { getDatabase } from "@/lib/db";
 import { requireUser } from "@/lib/access";
@@ -35,11 +37,14 @@ export async function createTicket(_: ActionFeedback, form: FormData): Promise<A
       if (!property) throw new OperationError("O imóvel selecionado está indisponível.");
 
       const now = new Date();
+      const contact = await resolveContact(tx, {
+        name: requesterName, phone: requesterContact, kind: requesterType,
+      }, result.data.contactId);
       const protocol = await nextProtocol(tx, now);
       const ticket = await tx.ticket.create({
         data: {
           category, urgency, description, protocol, requesterId: user.id, sourcePropertyId: property.id,
-          requesterType, requesterName, requesterContact,
+          contactId: contact.id, requesterType: contact.kind, requesterName: contact.name, requesterContact: contact.phone,
           slaDeadline: new Date(now.getTime() + slaHours[urgency] * 3_600_000),
           media: { create: files.map((file) => ({ ...file, stage: "ABERTURA", uploadedById: user.id })) },
           logs: { create: { userId: user.id, action: "Chamado aberto", details: description } },
@@ -52,6 +57,7 @@ export async function createTicket(_: ActionFeedback, form: FormData): Promise<A
     return actionError(error);
   }
 
+  revalidatePath("/pessoas");
   refreshTicket(id);
   redirect(`/ordens/${id}`);
 }

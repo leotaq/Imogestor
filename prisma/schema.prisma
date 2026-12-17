@@ -130,7 +130,21 @@ model Property {
   @@index([tenantId])
 }
 
+model Contact {
+  id      String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name    String
+  nameKey String
+  phone   String
+  kind    RequesterType
+  version Int           @default(0)
+  tickets Ticket[]
+
+  @@unique([kind, phone, nameKey])
+}
+
 model Ticket {
+  contactId String?  @db.Uuid
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Restrict)
   id                 String         @id @default(cuid())
   protocol           String         @unique
   propertyId         String?
@@ -174,6 +188,7 @@ model Ticket {
   @@index([requesterId])
   @@index([assignedProviderId])
   @@index([status, slaDeadline])
+  @@index([contactId])
 }
 
 model QuoteInvite {

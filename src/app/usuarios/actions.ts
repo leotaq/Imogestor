@@ -23,7 +23,7 @@ export async function manageUser(form: FormData): Promise<ActionFeedback> {
   }
 
   revalidatePath("/usuarios");
-  revalidatePath("/equipe");
+  revalidatePath("/pessoas");
   revalidatePath("/ordens", "layout");
   revalidatePath("/gestao");
   revalidatePath("/minha-conta");

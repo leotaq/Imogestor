@@ -6,14 +6,19 @@ import { NewOrderForm } from "@/components/order-forms";
 import { requireUser } from "@/lib/access";
 import { internalRoles, managementRoles } from "@/lib/roles";
 import { propertySearchLimit, searchNovabaseProperties } from "@/lib/novabase-catalog";
+import { getDatabase } from "@/lib/db";
+import { contactFields } from "@/lib/contacts";
 import { z } from "zod";
 
 export const metadata: Metadata = { title: "Nova ordem de serviço" };
 
-export default async function NewTicketPage({ searchParams }: { searchParams: Promise<{ imovel?: string }> }) {
+export default async function NewTicketPage({ searchParams }: { searchParams: Promise<{ imovel?: string; contato?: string }> }) {
   const user = await requireUser(internalRoles);
   const canEditProperties = managementRoles.includes(user.role);
-  const search = z.string().trim().max(120).catch("").parse((await searchParams).imovel);
+  const params = await searchParams;
+  const id = z.uuid().safeParse(params.contato);
+  const contact = id.success ? await getDatabase().contact.findUnique({ where: { id: id.data }, select: contactFields }) : null;
+  const search = z.string().trim().max(120).catch("").parse(params.imovel);
   const matches = await searchNovabaseProperties(search, propertySearchLimit + 1);
   const properties = matches.slice(0, propertySearchLimit);
 
@@ -27,7 +32,7 @@ export default async function NewTicketPage({ searchParams }: { searchParams: Pr
         <p className="mt-2 text-sm text-muted-foreground">Informe o imóvel e descreva o problema de manutenção.</p>
       </header>
       <section className="max-w-3xl rounded-xl border bg-card p-4 shadow-xs sm:p-6" aria-label="Abertura de ordem de serviço">
-        <NewOrderForm initialSearch={search} more={matches.length > propertySearchLimit} properties={properties} canEditProperties={canEditProperties} />
+        <NewOrderForm key={contact?.id} initialContact={contact} initialSearch={search} more={matches.length > propertySearchLimit} properties={properties} canEditProperties={canEditProperties} />
       </section>
     </OperationShell>
   );

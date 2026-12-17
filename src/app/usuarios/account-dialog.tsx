@@ -22,8 +22,8 @@ export type Account = {
   version: number;
 };
 
-export type Person = { id: string; name: string };
-export type Panel = { intent: "create"; role: Role }
+export type Person = { id: string; name: string; role: string; active: boolean };
+export type Panel = { intent: "create"; role: Role; personId?: string }
   | { intent: "edit" | "delete" | "activate" | "deactivate"; account: Account };
 
 const labels = {
@@ -36,13 +36,14 @@ const labels = {
 const field = "grid min-w-0 gap-1.5 text-sm font-medium";
 const select = "h-9 min-w-0 rounded-md border border-input bg-card px-2 text-sm shadow-xs focus-visible:outline-ring";
 
-function AccountFields({ account, initialRole, people }: {
+function AccountFields({ account, initialRole, initialPerson, people }: {
   account?: Account;
   initialRole: Role;
+  initialPerson?: string;
   people: Person[];
 }) {
   const [role, setRole] = useState(initialRole);
-  const [personId, setPersonId] = useState("");
+  const [personId, setPersonId] = useState(initialPerson ?? "");
   const provider = role === "PRESTADOR";
   const legacyEmail = provider && account?.role === "PRESTADOR" && Boolean(account.email);
   return <div className="grid gap-4">
@@ -56,13 +57,13 @@ function AccountFields({ account, initialRole, people }: {
       </select>}
       <span className="text-xs font-normal text-muted-foreground">{roleDescriptions[role]}</span>
     </label>
-    {!account && people.length > 0 && <label className={field}>Pessoa da equipe (opcional)
+    {!account && !provider && people.length > 0 && <label className={field}>Pessoa da equipe (opcional)
       <select className={select} name="personId" value={personId} onChange={(event) => setPersonId(event.target.value)}>
         <option value="">Cadastrar pelo nome</option>
         {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
       </select>
     </label>}
-    {!personId && <label className={field}>Nome completo
+    {(!personId || provider) && <label className={field}>Nome completo
       {account?.linked ? <>
         <Input readOnly value={account.name} />
         <span className="text-xs font-normal text-muted-foreground">O nome é atualizado pelo cadastro da imobiliária.</span>
@@ -139,7 +140,7 @@ export function AccountDialog({ panel, people, close }: {
             <input type="hidden" name="id" value={account.id} />
             <input type="hidden" name="version" value={account.version} />
           </>}
-          {(intent === "edit" || intent === "create") && <AccountFields account={account}
+          {(intent === "edit" || intent === "create") && <AccountFields account={account} initialPerson={panel.intent === "create" ? panel.personId : undefined}
             initialRole={panel.intent === "create" ? panel.role : panel.account.role} people={people} />}
           {intent === "delete" && account?.linked && <p className="text-sm">O cadastro na equipe da imobiliária será mantido.</p>}
           {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">{error}</p>}

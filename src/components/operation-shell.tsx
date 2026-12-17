@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Menu, Wallet, ArrowUpRight, Building2, Columns3, LayoutDashboard, ListChecks, Plus, UserCog, UserRound, UsersRound } from "lucide-react";
+import { Menu, Wallet, ArrowUpRight, Building2, Columns3, LayoutDashboard, ListChecks, Plus, UserRound, UsersRound } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { buttonVariants } from "@/components/ui/button";
 import { internalRoles, roleLabels } from "@/lib/roles";
 import { type Actor, managesTickets } from "@/lib/ticket-policy";
 import { cn } from "@/lib/utils";
 
-type Section = "financeiro" | "dashboard" | "lista" | "quadro" | "nova" | "detalhe" | "equipe" | "imoveis" | "usuarios";
+type Section = "financeiro" | "dashboard" | "lista" | "quadro" | "nova" | "detalhe" | "pessoas" | "imoveis";
 
 export function OperationShell({ user, section, children }: { user: Actor; section: Section; children: ReactNode }) {
   const navigation = [
@@ -15,10 +15,7 @@ export function OperationShell({ user, section, children }: { user: Actor; secti
     { id: "lista", label: "Ordens de serviço", href: "/ordens", icon: ListChecks },
     { id: "quadro", label: "Quadro Kanban", href: "/ordens?view=quadro", icon: Columns3 },
     ...(managesTickets(user) ? [{ id: "financeiro", label: "Financeiro", href: "/financeiro", icon: Wallet }, { id: "imoveis", label: "Imóveis", href: "/imoveis", icon: Building2 }] : []),
-    ...(user.role === "ADMIN" ? [
-      { id: "equipe", label: "Equipe", href: "/equipe", icon: UsersRound },
-      { id: "usuarios", label: "Usuários", href: "/usuarios", icon: UserCog },
-    ] : []),
+    ...(internalRoles.includes(user.role) ? [{ id: "pessoas", label: "Pessoas", href: "/pessoas", icon: UsersRound }] : []),
   ];
 
   const links = navigation.map(({ id, label, href, icon: Icon }) => (

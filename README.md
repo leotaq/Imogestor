@@ -15,18 +15,18 @@ Abra [a tela de entrada](http://localhost:3000/entrar). O servidor usa `NOVABASE
 
 ## Cadastros e acessos
 
-- **Administrador** gerencia os usuários e a equipe, além de todas as funções de gestão de locações. Em `/usuarios`, busque pelo nome, e-mail ou WhatsApp e filtre por perfil e situação. O administrador pode editar seus dados de acesso, mas não pode trocar o próprio perfil, desativar ou excluir sua conta.
+- **Administrador** gerencia os usuários e a equipe, além de todas as funções de gestão de locações. Em `/pessoas?grupo=acessos`, busque pelo nome, e-mail ou WhatsApp e filtre por perfil e situação. O administrador pode editar seus dados de acesso, mas não pode trocar o próprio perfil, desativar ou excluir sua conta.
 - **Gestor de locações** conduz as ordens, gerencia imóveis, faz a triagem e cuida das cotações. O perfil mantém o código `GESTOR`.
 - **Atendente** abre solicitações com os imóveis existentes, acompanha todas as ordens e pode anexar arquivos às que abriu enquanto estiverem em andamento. A administração de contas, edição de imóveis, triagem, mudança de status, notas, orçamentos e pagamentos ficam fora desse perfil.
 - Os três perfis internos veem **Todas as solicitações** por padrão e podem selecionar **Minhas solicitações** na lista ou no Kanban. O filtro usa a conta que abriu a ordem. As solicitações públicas sem conta entram na visão geral.
 - Use **Editar** para atualizar nome, contato, perfil ou senha. Uma senha em branco na edição mantém a atual. Mudanças de identificação de login, perfil, senha ou situação invalidam as sessões anteriores. Contas vinculadas à equipe usam o nome de `public.people`.
 - **Excluir usuário** requer confirmação e só está disponível sem imóveis, ordens, cotações, convites, anexos ou registros de histórico vinculados. **Desativar** bloqueia o login e preserva os vínculos. Essas ações afetam apenas o acesso ao Novo Gestor.
 - O seletor de imóveis consulta `public.properties` no momento da busca, pelo código SAMI ou pelo endereço. Na abertura da ordem, administradores e gestores podem cadastrar ou editar imóveis; as mudanças são feitas no catálogo compartilhado e aparecem no outro projeto que usa o `novabase`. A ordem guarda o UUID de origem.
-- A tela `/equipe` consulta `public.people` em tempo real. Essa tabela registra a equipe e os vistoriadores. O perfil do Novo Gestor é atribuído quando o acesso é habilitado.
+- A aba Equipe de `/pessoas` consulta `public.people` em tempo real. Essa tabela registra a equipe e os vistoriadores. O perfil do Novo Gestor é atribuído quando o acesso é habilitado.
 - O Auth.js mantém a identificação de acesso, o perfil, o hash da senha e o vínculo da pessoa no schema `novo_gestor`. Prestadores novos usam o WhatsApp com DDD e a senha. Contas cadastradas com e-mail continuam entrando por e-mail. A sessão consulta o nome e a atividade de uma pessoa vinculada em `public.people`. Desativar a pessoa na origem revoga o acesso vinculado.
 - A abertura autenticada registra separadamente a conta que abriu a ordem e o nome, o WhatsApp e o vínculo declarado (inquilino ou proprietário) de quem relatou o problema.
 
-Use **Adicionar usuário** em `/usuarios`. O atalho **Adicionar prestador** em `/equipe` abre o mesmo formulário com o perfil selecionado. O acesso de prestador usa WhatsApp com DDD. Para os demais perfis, informe um e-mail. A senha inicial deve ter de 4 a 128 caracteres.
+A área **Pessoas** reúne equipe, prestadores, inquilinos, proprietários e todas as contas. Somente administradores gerenciam acessos. Use **Habilitar acesso** para um integrante do cadastro compartilhado, **Criar acesso** para outras contas e **Adicionar prestador** em Prestadores. O acesso de prestador usa WhatsApp com DDD. Para os demais perfis, informe um e-mail. A senha inicial deve ter de 4 a 128 caracteres.
 
 Para provisionar um acesso pelo terminal, defina `NOVO_GESTOR_PASSWORD` com uma senha inicial individual. O comando exige o UUID da pessoa para contas da equipe.
 
@@ -35,6 +35,12 @@ npm run acesso:habilitar -- email@imobiliaria.example GESTOR UUID_DA_PESSOA
 ```
 
 Para habilitar um prestador vinculado pelo comando, informe o WhatsApp no primeiro argumento e o perfil `PRESTADOR`.
+
+### Contatos de manutenção
+
+A tabela privada Contact armazena nome, WhatsApp e vínculo. Administradores, gestores e atendentes podem consultar e criar contatos. A gestão pode corrigir nomes e telefones. Nenhum contato concede permissão de login ou comprova a titularidade de um imóvel. A criação de uma ordem interna salva o contato na mesma transação. O sistema reutiliza a combinação de nome normalizado, número e vínculo. O mesmo telefone pode servir a mais de uma pessoa.
+
+Ao selecionar um imóvel, a abertura sugere solicitantes anteriores. Pesquise em todo o cadastro com dois ou mais caracteres do nome ou telefone. A ordem preserva os dados informados na abertura, inclusive após edições do contato. A gestão pode conferir e vincular chamados públicos e ordens antigas na tela da ordem. As páginas antigas /usuarios e /equipe redirecionam à área Pessoas.
 
 ## Painel de manutenção
 
@@ -63,7 +69,7 @@ O certificado público da CA do Supabase fica em `certs/supabase-prod-ca-2021.cr
 ## Abertura, cotação e laudo
 
 - `/abrir-chamado` aceita código SAMI, CPF com formato e dígitos válidos, descrição, contato e anexos. O chamado recebe protocolo e entra em triagem para conferência do vínculo. O sistema registra somente os quatro últimos dígitos do CPF em nota interna.
-- O administrador habilita prestadores em `/usuarios`. A gestão gera convites na seção Orçamentos e seleciona as propostas que vão para aprovação. A lista da ordem oferece links individuais para copiar ou abrir no WhatsApp. O Kanban do prestador mostra cotações abertas, a própria proposta aguardando aprovação e, após o aceite, somente a ordem atribuída a ele nas etapas de agendamento, execução, término e pagamento.
+- O administrador habilita prestadores em `/pessoas?grupo=prestadores`. A gestão gera convites na seção Orçamentos e seleciona as propostas que vão para aprovação. A lista da ordem oferece links individuais para copiar ou abrir no WhatsApp. O Kanban do prestador mostra cotações abertas, a própria proposta aguardando aprovação e, após o aceite, somente a ordem atribuída a ele nas etapas de agendamento, execução, término e pagamento.
 - O link `/aprovar/[token]` pode ser copiado e compartilhado com o aprovador. Expira em sete dias. A geração de um novo link encerra o anterior. Ao aprovar, a pessoa define o início e o término do serviço, quem paga (proprietário, inquilino ou condomínio) e se precisa de nota fiscal ou recibo. O prazo SLA aparece para orientar a escolha. O aceite registra data, nome informado e IP quando identificado. Se todas as propostas forem recusadas, a ordem volta para cotação. Configure `PUBLIC_APP_URL` com a URL externa da instância para links enviados fora do computador local.
 - Depois do término do serviço, o solicitante da ordem ou o prestador atribuído pode confirmar o pagamento ou devolvê-lo a pendente. A ordem só passa a finalizada quando o pagamento é confirmado; a data de finalização inicia o prazo da garantia.
 - A ficha em `/imoveis/[id]` reúne ordens, valores aprovados e garantias vigentes. O custo exclui ordens canceladas.

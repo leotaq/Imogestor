@@ -10,6 +10,7 @@ import { StatusBadge, UrgencyBadge } from "@/components/ticket-display";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { attachmentStagesFor, canReadReport, managesTickets, transitionChoices } from "@/lib/ticket-policy";
+import { ContactEditor } from "@/app/pessoas/contact-editor";
 import { DocumentUpload } from "@/app/financeiro/document-form";
 import { FinancialFiles } from "@/components/financial-files";
 import { documentLog, fileSelection, providerDocumentScope, received } from "@/lib/finance";
@@ -103,6 +104,9 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
               {!invitedOnly && <Detail label="Solicitante" value={ticket.requester.name} />}
               {!invitedOnly && ticket.requesterType && <Detail label="Vínculo com o imóvel" value={requesterTypes[ticket.requesterType]} />}
               {ticket.requesterContact && <Detail label="WhatsApp do solicitante" value={ticket.requesterContact} />}
+              {staff && <div className="sm:col-span-2">{ticket.contactId
+                ? <Link href={"/ordens?contato=" + ticket.contactId} className="text-sm font-medium text-primary underline">Ver ordens deste contato</Link>
+                : <ContactEditor ticket={ticket.id} kind={ticket.requesterType ?? undefined} name={ticket.requesterName ?? undefined} phone={ticket.requesterContact ?? undefined} />}</div>}
               <Detail label="Abertura" value={dateTime.format(ticket.createdAt)} />
               {ticket.openedBy && <Detail label="Registrada por" value={ticket.openedBy} />}
               <Detail label="Prazo SLA" value={dateTime.format(ticket.slaDeadline)} />
@@ -128,7 +132,7 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
               {invitationsOpen && (availableProviders.length > 0
                 ? <InviteForm id={ticket.id} providers={availableProviders} />
                 : <p className="text-sm text-muted-foreground">Nenhum prestador disponível para um novo convite.{" "}
-                  {user.role === "ADMIN" && <Link href="/usuarios?perfil=PRESTADOR" className="font-medium text-primary hover:underline">Gerenciar prestadores</Link>}
+                  {user.role === "ADMIN" && <Link href="/pessoas?grupo=prestadores" className="font-medium text-primary hover:underline">Gerenciar prestadores</Link>}
                 </p>)}
               {ticket.status === "NOVO_CHAMADO" && <p className="text-sm text-muted-foreground">Mova a ordem para Em cotação para gerar convites.</p>}
               <ProviderInvitationList invitations={invitations} />

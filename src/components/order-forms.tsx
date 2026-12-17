@@ -10,6 +10,8 @@ import type { ActionFeedback } from "@/lib/ticket-write";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { categories, dateTime, mediaStages, slaHours, requesterTypes, responsibilities, statuses, urgencies } from "@/lib/tickets";
+import { ContactSearch } from "@/components/contact-search";
+import type { ContactRow } from "@/lib/contacts";
 import { MediaField } from "@/components/media-field";
 import { createTicketSchema, uploadsSchema } from "@/lib/ticket-validation";
 import type { NovabaseProperty } from "@/lib/novabase-catalog";
@@ -35,7 +37,7 @@ function fieldError(message?: string) {
   return message ? <span role="alert" className="text-xs text-destructive">{message}</span> : null;
 }
 
-export function NewOrderForm({ properties, canEditProperties, initialSearch, more }: { initialSearch: string; more: boolean; properties: NovabaseProperty[]; canEditProperties: boolean }) {
+export function NewOrderForm({ properties, canEditProperties, initialSearch, more, initialContact }: { initialContact?: ContactRow | null; initialSearch: string; more: boolean; properties: NovabaseProperty[]; canEditProperties: boolean }) {
   const [state, action, pending] = useActionState(createTicket, {});
   const [blocked, setBlocked] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -46,8 +48,17 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
   const [editingProperty, setEditingProperty] = useState<NovabaseProperty | null | false>(false);
   const { register, handleSubmit, setValue, control, formState: { errors } } = useForm<z.input<typeof createTicketSchema>>({
     resolver: zodResolver(createTicketSchema),
-    defaultValues: { propertyId: properties.length === 1 ? properties[0].id : "", urgency: "MEDIA" },
+    defaultValues: { contactId: initialContact?.id ?? "", requesterName: initialContact?.name ?? "",
+      requesterContact: initialContact?.phone ?? "", requesterType: initialContact?.kind, propertyId: properties.length === 1 ? properties[0].id : "", urgency: "MEDIA" },
   });
+  const selectedKind = useWatch({ control, name: "requesterType" });
+  const contactId = useWatch({ control, name: "contactId" });
+  function chooseContact(row?: ContactRow) {
+    setValue("contactId", row?.id ?? "");
+    setValue("requesterName", row?.name ?? "", { shouldValidate: !!row });
+    setValue("requesterContact", row?.phone ?? "", { shouldValidate: !!row });
+    setValue("requesterType", row?.kind ?? ("" as ContactRow["kind"]), { shouldValidate: Boolean(row) });
+  }
   const urgency = useWatch({ control, name: "urgency" });
   const description = useWatch({ control, name: "description" }) ?? "";
   const selectedPropertyId = useWatch({ control, name: "propertyId" });
@@ -115,21 +126,25 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
       <section className="space-y-4 rounded-lg border p-4" aria-label="Dados do solicitante">
         <div>
           <h2 className="text-base font-semibold">Quem está solicitando?</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Informe quem relatou o problema no imóvel.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{contactId ? "Contato selecionado. Confira o vínculo e o WhatsApp." : "Ao abrir a ordem, o contato será salvo em Pessoas para uso futuro."}</p>
         </div>
+        <input type="hidden" {...register("contactId")} />
+        {contactId ? <Button type="button" variant="outline" onClick={() => chooseContact()}>Trocar solicitante</Button>
+          : <ContactSearch key={selectedPropertyId} property={selectedPropertyId} select={chooseContact} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Vínculo com o imóvel" id="ordem-solicitante-tipo">
-            <select id="ordem-solicitante-tipo" className={fieldClass} aria-invalid={Boolean(errors.requesterType)} {...register("requesterType")}>
+            {contactId && <input type="hidden" name="requesterType" value={selectedKind} />}
+            <select disabled={!!contactId} id="ordem-solicitante-tipo" className={fieldClass} aria-invalid={Boolean(errors.requesterType)} {...register("requesterType")}>
               <option value="">Selecione</option><Options labels={requesterTypes} />
             </select>
             {fieldError(errors.requesterType && "Selecione proprietário ou inquilino.")}
           </Field>
           <Field label="Nome completo" id="ordem-solicitante-nome">
-            <Input id="ordem-solicitante-nome" className="h-11 text-base" autoComplete="name" maxLength={120} aria-invalid={Boolean(errors.requesterName)} {...register("requesterName")} />
+            <Input readOnly={!!contactId} id="ordem-solicitante-nome" className="h-11 text-base" autoComplete="name" maxLength={120} aria-invalid={Boolean(errors.requesterName)} {...register("requesterName")} />
             {fieldError(errors.requesterName?.message)}
           </Field>
           <Field label="WhatsApp com DDD" id="ordem-solicitante-whatsapp">
-            <Input id="ordem-solicitante-whatsapp" className="h-11 text-base" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="(51) 99999-9999" aria-invalid={Boolean(errors.requesterContact)} {...register("requesterContact")} />
+            <Input readOnly={!!contactId} id="ordem-solicitante-whatsapp" className="h-11 text-base" type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="(51) 99999-9999" aria-invalid={Boolean(errors.requesterContact)} {...register("requesterContact")} />
             {fieldError(errors.requesterContact && "Informe um número com DDD.")}
           </Field>
         </div>

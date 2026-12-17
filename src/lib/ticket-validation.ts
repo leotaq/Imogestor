@@ -1,3 +1,4 @@
+import { whatsappPhoneSchema } from "@/lib/credentials";
 import { z } from "zod";
 import { categories, queues, parseSaoPauloDate, responsibilities, statuses, urgencies } from "@/lib/tickets";
 
@@ -7,15 +8,12 @@ const urgencyEnum = z.enum(Object.keys(urgencies) as (keyof typeof urgencies)[])
 const statusEnum = z.enum(Object.keys(statuses) as (keyof typeof statuses)[]);
 const responsibilityEnum = z.enum(Object.keys(responsibilities) as (keyof typeof responsibilities)[]);
 const requesterTypeEnum = z.enum(["PROPRIETARIO", "INQUILINO"]);
-const requesterPhone = z.string().trim().regex(/^[0-9+().\s-]{10,24}$/)
-  .transform((value) => value.replace(/\D/g, ""))
-  .refine((value) => /^\d{10,13}$/.test(value));
-
 export const createTicketSchema = z.object({
   propertyId: ticketId,
   requesterType: requesterTypeEnum,
   requesterName: z.string().trim().min(3).max(120),
-  requesterContact: requesterPhone,
+  requesterContact: whatsappPhoneSchema,
+  contactId: z.union([z.uuid(), z.literal("")]).optional(),
   category: categoryEnum,
   urgency: urgencyEnum,
   description: z.string().trim().min(15, "Descreva o problema com pelo menos 15 caracteres.").max(4000),
@@ -24,6 +22,7 @@ export const createTicketSchema = z.object({
 export const ticketFilters = z.object({
   fila: z.enum(Object.keys(queues) as (keyof typeof queues)[]).optional().catch(undefined),
   dia: z.string().refine((s) => Boolean(parseSaoPauloDate(s))).optional().catch(undefined),
+  contato: z.uuid().optional().catch(undefined),
   escopo: z.literal("minhas").optional().catch(undefined),
   q: z.string().trim().max(120).catch("").default(""),
   status: statusEnum.optional().catch(undefined),
