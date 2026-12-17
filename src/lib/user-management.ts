@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
-import { emailSchema, maxPasswordLength, minPasswordLength, newPasswordSchema, whatsappPhoneSchema } from "@/lib/credentials";
+import { emailSchema, maxPasswordLength, minPasswordLength, newPasswordSchema, usernameSchema, whatsappPhoneSchema } from "@/lib/credentials";
 import { getNovabasePerson } from "@/lib/novabase-catalog";
 import { hashPassword } from "@/lib/password";
 import { roles } from "@/lib/roles";
@@ -25,6 +25,7 @@ const accountFields = {
   name: z.string().trim().max(120).default(""),
   role: z.enum(roles),
   phone: z.string().trim().max(40).default(""),
+  username: z.string().trim().default(""),
   email: z.string().trim().max(254).default(""),
   password: z.string().default(""),
 };
@@ -45,14 +46,17 @@ export async function parseUserChange(form: FormData) {
   const provider = data.role === "PRESTADOR";
   const email = data.email ? emailSchema.safeParse(data.email) : null;
   const phone = data.phone ? whatsappPhoneSchema.safeParse(data.phone) : null;
-  if ((!provider && !email) || (email && !email.success)) throw new AccountError("Informe um e-mail válido.");
+  const username = data.username ? usernameSchema.safeParse(data.username) : null;
+  if (username && !username.success) throw new AccountError("Use de 3 a 40 caracteres no usuário. Comece com uma letra e use apenas letras sem acento, números, ponto, hífen ou sublinhado.");
+  if (!provider && !username && !phone && !email) throw new AccountError("Informe pelo menos um nome de usuário, e-mail ou telefone com DDD.");
+  if (email && !email.success) throw new AccountError("Informe um e-mail válido.");
   if ((provider && !phone) || (phone && !phone.success)) throw new AccountError("Informe um WhatsApp válido com DDD.");
   if ((data.intent === "create" || data.password) && !newPasswordSchema.safeParse(data.password).success) {
     throw new AccountError(`A senha deve ter de ${minPasswordLength} a ${maxPasswordLength} caracteres.`);
   }
 
   const account = {
-    name: data.name, role: data.role, phone: phone?.data ?? null, email: email?.data ?? null,
+    name: data.name, username: username?.data ?? null, role: data.role, phone: phone?.data ?? null, email: email?.data ?? null,
   };
   if (data.intent === "create") {
     return { intent: data.intent, account, personId: data.personId || null, passwordHash: await hashPassword(data.password) };
@@ -95,7 +99,7 @@ export async function applyUserChange(tx: Prisma.TransactionClient, actor: Actor
 
   const target = await tx.user.findUnique({
     where: { id: targetId },
-    select: { role: true, active: true, email: true, phone: true, sourcePersonId: true, sessionVersion: true,
+    select: { role: true, active: true, username: true, email: true, phone: true, sourcePersonId: true, sessionVersion: true,
       _count: { select: userLinks } },
   });
   if (!target || target.sessionVersion !== change.version) {
@@ -116,12 +120,12 @@ export async function applyUserChange(tx: Prisma.TransactionClient, actor: Actor
   if (change.intent === "edit") {
     const { account, passwordHash } = change;
     const changedLogin = passwordHash || target.role !== account.role || target.email !== account.email
-      || (target.role === "PRESTADOR" && target.phone !== account.phone);
+      || target.username !== account.username || target.phone !== account.phone;
     await tx.user.update({
       where, select: { id: true },
       data: {
         name: target.sourcePersonId ? undefined : checkName(account.name),
-        role: account.role, email: account.email, phone: account.phone, passwordHash,
+        role: account.role, username: account.username, email: account.email, phone: account.phone, passwordHash,
         sessionVersion: changedLogin ? { increment: 1 } : undefined,
       },
     });

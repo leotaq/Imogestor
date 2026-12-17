@@ -12,7 +12,7 @@ export async function login(formData: FormData) {
   });
 
   if (!credentials.success) {
-    return { message: "Confira o e-mail ou WhatsApp e a senha informados." };
+    return { message: "Confira seu nome de usuário, e-mail ou telefone e a senha informada." };
   }
 
   try {

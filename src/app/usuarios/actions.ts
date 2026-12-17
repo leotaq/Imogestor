@@ -15,7 +15,7 @@ export async function manageUser(form: FormData): Promise<ActionFeedback> {
   } catch (error) {
     if (error instanceof AccountError) return { error: error.message };
     const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-    if (code === "P2002") return { error: "Já existe uma conta com este e-mail, WhatsApp de prestador ou vínculo de equipe." };
+    if (code === "P2002") return { error: "Já existe uma conta com este nome de usuário, e-mail, telefone ou vínculo de equipe." };
     if (code === "P2003") return { error: "Esta conta tem registros vinculados. Desative o acesso para preservar o histórico." };
     if (code === "P2034" || code === "P2025") return { error: "O acesso mudou. Atualize a página e tente novamente." };
     console.error("Falha na gestão de usuários.", code);

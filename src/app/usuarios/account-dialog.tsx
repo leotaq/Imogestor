@@ -11,6 +11,7 @@ import { manageUser } from "./actions";
 export type Account = {
   id: string;
   name: string;
+  username: string | null;
   email: string | null;
   phone: string | null;
   role: Role;
@@ -69,17 +70,28 @@ function AccountFields({ account, initialRole, initialPerson, people }: {
         <span className="text-xs font-normal text-muted-foreground">O nome é atualizado pelo cadastro da imobiliária.</span>
       </> : <Input name="name" defaultValue={account?.name} required minLength={3} maxLength={120} />}
     </label>}
-    {(!provider || legacyEmail) && <label className={field}>
-      {legacyEmail ? "E-mail de acesso anterior (opcional)" : "E-mail de acesso"}
-      <Input type="email" name="email" autoComplete="off" defaultValue={account?.email ?? ""} required={!provider} maxLength={254} />
-    </label>}
-    <label className={field}>{provider ? "WhatsApp de acesso" : "WhatsApp (opcional)"}
-      <Input name="phone" type="tel" autoComplete="off" defaultValue={account?.phone ?? ""} maxLength={40}
-        required={provider} placeholder="(51) 99999-9999" />
-      {provider && account && account.role !== "PRESTADOR" && <span className="text-xs font-normal text-muted-foreground">
-        Ao salvar, o WhatsApp substituirá o e-mail de acesso.
-      </span>}
-    </label>
+    <fieldset className="grid min-w-0 gap-3">
+      <legend className="mb-1 text-sm font-semibold">Acesso ao painel</legend>
+      <p className="text-xs text-muted-foreground">{provider
+        ? "O WhatsApp é obrigatório para os convites. Você também pode definir um nome de usuário."
+        : "Preencha pelo menos um dos campos abaixo. Qualquer um deles pode ser usado para entrar com a senha."}</p>
+      <label className={field}>Nome de usuário
+        <Input name="username" autoComplete="off" autoCapitalize="none" spellCheck={false}
+          defaultValue={account?.username ?? ""} placeholder="Ex. ana.silva" minLength={3} maxLength={40} />
+        <span className="text-xs font-normal text-muted-foreground">Comece com uma letra. Use de 3 a 40 caracteres entre letras sem acento, números, ponto, hífen e sublinhado.</span>
+      </label>
+      {(!provider || legacyEmail) && <label className={field}>
+        {legacyEmail ? "E-mail de acesso anterior (opcional)" : "E-mail (opcional)"}
+        <Input type="email" name="email" autoComplete="off" defaultValue={account?.email ?? ""} maxLength={254} />
+      </label>}
+      <label className={field}>{provider ? "WhatsApp de acesso" : "Telefone com DDD (opcional)"}
+        <Input name="phone" type="tel" autoComplete="off" defaultValue={account?.phone ?? ""} maxLength={40}
+          required={provider} placeholder="(51) 99999-9999" />
+        {provider && account && account.role !== "PRESTADOR" && <span className="text-xs font-normal text-muted-foreground">
+          Ao salvar, o WhatsApp substituirá o e-mail de acesso.
+        </span>}
+      </label>
+    </fieldset>
     <label className={field}>{account ? "Nova senha (opcional)" : "Senha inicial"}
       <Input type="password" name="password" autoComplete="new-password" required={!account}
         minLength={minPasswordLength} maxLength={maxPasswordLength} />
@@ -87,7 +99,7 @@ function AccountFields({ account, initialRole, initialPerson, people }: {
         {account && "Deixe em branco para manter a senha. "}Use de {minPasswordLength} a {maxPasswordLength} caracteres.
       </span>
     </label>
-    {account?.self && <p className="text-sm text-muted-foreground">Se você mudar seu e-mail ou senha, entre novamente com os novos dados.</p>}
+    {account?.self && <p className="text-sm text-muted-foreground">Se você mudar seus dados de acesso ou senha, entre novamente com os novos dados.</p>}
   </div>;
 }
 

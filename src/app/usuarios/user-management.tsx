@@ -19,7 +19,7 @@ function normalize(value: string) {
 }
 
 function matches(account: Account, query: string) {
-  if (!query || normalize(account.name).includes(query) || account.email?.toLowerCase().includes(query)) return true;
+  if (!query || normalize(account.name).includes(query) || account.username?.includes(query) || account.email?.toLowerCase().includes(query)) return true;
   const digits = query.replace(/\D/g, "");
   return Boolean(digits && /^[+()\d .-]+$/.test(query) && account.phone?.includes(digits));
 }
@@ -61,7 +61,7 @@ export function UserManagement({ accounts, people, newProvider, group }: Props) 
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h2 className="text-xl font-semibold">{team ? "Equipe da imobiliária" : providersOnly ? "Prestadores" : "Todas as contas de acesso"}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">{team ? "Edite o acesso e o cargo no Imogestor. Os nomes vinculados vêm do cadastro compartilhado." : providersOnly ? "Prestadores entram com o WhatsApp cadastrado." : "Contas com login, inclusive acessos desativados."}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{team ? "Edite o acesso e o cargo no Imogestor. Os nomes vinculados vêm do cadastro compartilhado." : providersOnly ? "Prestadores podem entrar com o WhatsApp ou nome de usuário cadastrado." : "Contas com login, inclusive acessos desativados."}</p>
       </div>
       <Button className="h-10" onClick={() => setPanel({ intent: "create", role: providersOnly ? "PRESTADOR" : roles.find((value) => value === profile) ?? "ATENDENTE" })}>
         <UserPlus aria-hidden="true" />{providersOnly ? "Adicionar prestador" : "Criar acesso"}
@@ -75,7 +75,7 @@ export function UserManagement({ accounts, people, newProvider, group }: Props) 
         <label className="relative col-span-2 sm:col-span-1">
           <Search aria-hidden="true" className="absolute top-3 left-3 size-4 text-muted-foreground" />
           <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} className="h-10 pl-9"
-            aria-label="Buscar usuário" placeholder="Nome, e-mail ou WhatsApp" />
+            aria-label="Buscar usuário" placeholder="Nome, usuário, e-mail ou telefone" />
         </label>
         {!providersOnly && <select aria-label="Filtrar por perfil" className={selectClass} value={profile} onChange={(e) => setProfile(e.target.value)}>
           <option value="">Todos os perfis</option>
@@ -103,7 +103,7 @@ export function UserManagement({ accounts, people, newProvider, group }: Props) 
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold wrap-anywhere">{name}{self && <span className="ml-2 text-xs text-primary">Você</span>}</p>
-                <p className="text-xs wrap-anywhere text-muted-foreground">{[account.email, account.phone].filter(Boolean).join(" · ")}</p>
+                <p className="text-xs wrap-anywhere text-muted-foreground">{[account.username, account.email, account.phone].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
             <p className="text-sm text-muted-foreground">{roleLabels[role]}</p>

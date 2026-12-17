@@ -90,7 +90,8 @@ model User {
   sourcePersonId String?         @unique @db.Uuid
   name         String
   email        String?          @unique
-  phone        String?
+  username     String?          @unique
+  phone        String?          @unique
   document     String?          @unique
   passwordHash String
   sessionVersion Int            @default(0)

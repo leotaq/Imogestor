@@ -19,12 +19,22 @@ export const whatsappPhoneSchema = z.string().trim().max(40).transform((value, c
   return number.number;
 });
 
-const loginIdentifierSchema = z.string().trim().max(254).transform((value, context) => {
+export const usernameSchema = z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9._-]{2,39}$/);
+
+export function loginKey(identifier: string) {
+  if (identifier.includes("@")) return { email: identifier };
+  if (identifier.startsWith("+")) return { phone: identifier };
+  return { username: identifier };
+}
+
+export const loginIdentifierSchema = z.string().trim().max(254).transform((value, context) => {
   const email = emailSchema.safeParse(value);
   if (email.success) return email.data;
+  const username = usernameSchema.safeParse(value);
+  if (username.success) return username.data;
   const phone = whatsappPhoneSchema.safeParse(value);
   if (phone.success) return phone.data;
-  context.issues.push({ code: "custom", input: value, message: "Informe um e-mail ou telefone com DDD válido." });
+  context.issues.push({ code: "custom", input: value, message: "Informe seu nome de usuário, e-mail ou telefone com DDD." });
   return z.NEVER;
 });
 

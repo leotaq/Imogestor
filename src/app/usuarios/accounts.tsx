@@ -9,7 +9,7 @@ export async function Accounts({ group, create }: { group: string; create: boole
   const [accounts, people] = await Promise.all([
     getDatabase().user.findMany({
       select: {
-        id: true, name: true, sourcePersonId: true, email: true, phone: true,
+        id: true, name: true, sourcePersonId: true, username: true, email: true, phone: true,
         role: true, active: true, sessionVersion: true, _count: { select: userLinks },
       },
     }),
@@ -17,14 +17,14 @@ export async function Accounts({ group, create }: { group: string; create: boole
   ]);
   const byId = new Map(people.map((person) => [person.id, person]));
   const linkedIds = new Set(accounts.map((account) => account.sourcePersonId));
-  const rows = accounts.map(({ sourcePersonId, _count, id, name, role, active, email, phone, sessionVersion }) => {
+  const rows = accounts.map(({ sourcePersonId, _count, id, name, role, active, username, email, phone, sessionVersion }) => {
     const person = sourcePersonId ? byId.get(sourcePersonId) : undefined;
     const self = id === actor.id;
     return {
       id, role, active, self, version: sessionVersion, hasHistory: hasHistory(_count),
       name: sourcePersonId ? person?.name ?? "Pessoa indisponível" : name,
       linked: Boolean(sourcePersonId), blocked: Boolean(sourcePersonId && !person?.active),
-      email, phone,
+      username, email, phone,
     };
   }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   const available = people.filter(person => !linkedIds.has(person.id));

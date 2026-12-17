@@ -33,9 +33,9 @@ export function LoginForm({ invitation }: { invitation?: string }) {
   return (
     <form onSubmit={submit} noValidate className="mt-8 space-y-5">
       <div className="space-y-2">
-        <Label htmlFor="identifier">E-mail ou WhatsApp</Label>
+        <Label htmlFor="identifier">Nome de usuário, e-mail ou telefone</Label>
         <Input id="identifier" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false}
-          placeholder="E-mail ou telefone com DDD"
+          placeholder="Usuário, e-mail ou telefone com DDD"
           className="h-11 text-base"
           aria-invalid={Boolean(errors.identifier)}
           aria-describedby={errors.identifier ? "identificacao-erro" : undefined}

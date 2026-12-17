@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <section aria-labelledby="entrar-titulo" className="w-full self-start rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-9 lg:self-center">
         <h1 id="entrar-titulo" className="text-3xl font-semibold tracking-tight">Entrar na sua conta</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {invitation ? "Entre com a conta convidada para abrir a ordem e consultar a cotação." : "Use seu e-mail ou o WhatsApp cadastrado para entrar."}
+          {invitation ? "Entre com a conta convidada para abrir a ordem e consultar a cotação." : "Use seu nome de usuário, e-mail ou telefone com DDD e sua senha."}
         </p>
         <LoginForm invitation={invitation} />
         <Link href="/abrir-chamado" className="mt-5 inline-block text-sm font-medium text-primary hover:underline">Abrir chamado de manutenção</Link>

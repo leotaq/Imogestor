@@ -15,7 +15,7 @@ Abra [a tela de entrada](http://localhost:3000/entrar). O servidor usa `NOVABASE
 
 ## Cadastros e acessos
 
-- **Administrador** gerencia os usuários e a equipe, além de todas as funções de gestão de locações. Em `/pessoas?grupo=acessos`, busque pelo nome, e-mail ou WhatsApp e filtre por perfil e situação. O administrador pode editar seus dados de acesso, mas não pode trocar o próprio perfil, desativar ou excluir sua conta.
+- **Administrador** gerencia os usuários e a equipe, além de todas as funções de gestão de locações. Em `/pessoas?grupo=acessos`, busque pelo nome, usuário, e-mail ou telefone e filtre por perfil e situação. O administrador pode editar seus dados de acesso, mas não pode trocar o próprio perfil, desativar ou excluir sua conta.
 - **Gestor de locações** conduz as ordens, gerencia imóveis, faz a triagem e cuida das cotações. O perfil mantém o código `GESTOR`.
 - **Atendente** abre solicitações com os imóveis existentes, acompanha todas as ordens e pode anexar arquivos às que abriu enquanto estiverem em andamento. A administração de contas, edição de imóveis, triagem, mudança de status, notas, orçamentos e pagamentos ficam fora desse perfil.
 - Os três perfis internos veem **Todas as solicitações** por padrão e podem selecionar **Minhas solicitações** na lista ou no Kanban. O filtro usa a conta que abriu a ordem. As solicitações públicas sem conta entram na visão geral.
@@ -26,7 +26,7 @@ Abra [a tela de entrada](http://localhost:3000/entrar). O servidor usa `NOVABASE
 - O Auth.js mantém a identificação de acesso, o perfil, o hash da senha e o vínculo da pessoa no schema `novo_gestor`. Prestadores novos usam o WhatsApp com DDD e a senha. Contas cadastradas com e-mail continuam entrando por e-mail. A sessão consulta o nome e a atividade de uma pessoa vinculada em `public.people`. Desativar a pessoa na origem revoga o acesso vinculado.
 - A abertura autenticada registra separadamente a conta que abriu a ordem e o nome, o WhatsApp e o vínculo declarado (inquilino ou proprietário) de quem relatou o problema.
 
-A área **Pessoas** reúne equipe, prestadores, inquilinos, proprietários e todas as contas. Somente administradores gerenciam acessos. Use **Habilitar acesso** para um integrante do cadastro compartilhado, **Criar acesso** para outras contas e **Adicionar prestador** em Prestadores. O acesso de prestador usa WhatsApp com DDD. Para os demais perfis, informe um e-mail. A senha inicial deve ter de 4 a 128 caracteres.
+A área **Pessoas** reúne equipe, prestadores, inquilinos, proprietários e todas as contas. Somente administradores gerenciam acessos. Use **Habilitar acesso** para um integrante do cadastro compartilhado, **Criar acesso** para outras contas e **Adicionar prestador** em Prestadores. O acesso de prestador usa WhatsApp com DDD. Nos demais perfis, informe pelo menos um nome de usuário, telefone com DDD ou e-mail. Cada identificador é exclusivo e permite entrar com a senha. Para definir um usuário, comece com uma letra e use de 3 a 40 caracteres entre letras sem acento, números, ponto, hífen e sublinhado. O sistema salva o usuário em minúsculas. A senha inicial deve ter de 4 a 128 caracteres.
 
 Para provisionar um acesso pelo terminal, defina `NOVO_GESTOR_PASSWORD` com uma senha inicial individual. O comando exige o UUID da pessoa para contas da equipe.
 

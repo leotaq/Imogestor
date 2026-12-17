@@ -1,6 +1,6 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
-import { loginSchema } from "@/lib/credentials";
+import { loginKey, loginSchema } from "@/lib/credentials";
 import { getDatabase } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
 import { getNovabasePerson } from "@/lib/novabase-catalog";
@@ -11,7 +11,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
     Credentials({
       credentials: {
-        identifier: { label: "E-mail ou WhatsApp", type: "text" },
+        identifier: { label: "Nome de usuário, e-mail ou telefone", type: "text" },
         email: { label: "E-mail", type: "email" },
         password: { label: "Senha", type: "password" },
       },
@@ -23,8 +23,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!result.success) return null;
 
         const { identifier, password } = result.data;
-        const account = await getDatabase().user.findFirst({
-          where: identifier.startsWith("+") ? { phone: identifier, role: "PRESTADOR" } : { email: identifier },
+        const account = await getDatabase().user.findUnique({
+          where: loginKey(identifier),
           select: { id: true, name: true, email: true, passwordHash: true, active: true, sourcePersonId: true, sessionVersion: true },
         });
         const passwordMatches = await verifyPassword(password, account?.passwordHash);
