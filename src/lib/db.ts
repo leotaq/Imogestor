@@ -9,7 +9,7 @@ export function createDatabaseClient() {
   }
 
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString, max: 5, connectionTimeoutMillis: 8_000 }, { schema }),
+    adapter: new PrismaPg({ connectionString, max: 2, idleTimeoutMillis: 3_000, connectionTimeoutMillis: 8_000 }, { schema }),
   });
 }
 
