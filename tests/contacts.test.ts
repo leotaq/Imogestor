@@ -19,7 +19,7 @@ test("filtro por contato somente para equipe interna", async () => {
   const contato = "b2d782a5-bb71-4532-9741-f8148cb8a9da";
   const filters = ticketFilters.parse({ contato });
   const internal = await buildTicketFilter({ id: "qa", role: "ATENDENTE" }, filters);
-  assert.deepEqual(internal.AND, [{}, { contactId: contato }]);
+  assert.deepEqual(internal.AND, [{ deletedAt: null }, { contactId: contato }]);
   for (const role of ["SOLICITANTE", "PRESTADOR", "PROPRIETARIO"] as const) {
     const user = { id: "qa", role };
     assert.deepEqual(await buildTicketFilter(user, filters), await buildTicketFilter(user, ticketFilters.parse({})));

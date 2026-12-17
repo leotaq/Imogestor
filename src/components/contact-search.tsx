@@ -32,7 +32,7 @@ export function ContactSearch({ property, select }: { property?: string; select:
         onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}
         onChange={e => { setQuery(e.target.value); setRows([]); setMessage(""); }} />
     </label>
-    <p role="status" className="text-xs text-muted-foreground">{message || (term ? "Digite pelo menos dois caracteres para buscar em todos os contatos." : property ? "Solicitantes anteriores deste imóvel" : "Busque em toda a imobiliária ou preencha um novo contato abaixo.")}</p>
+    <p role="status" className="text-xs text-muted-foreground">{message || (term ? "Digite pelo menos dois caracteres para buscar em todos os contatos." : property ? "Contatos anteriores deste imóvel" : "Busque em toda a imobiliária ou preencha um novo contato abaixo.")}</p>
     {rows.length > 0 && <ul className="max-h-56 divide-y overflow-auto rounded-lg border">
       {rows.map(row => <li key={row.id}><button type="button" onClick={() => select(row)}
         className="flex w-full flex-wrap justify-between gap-1 px-3 py-2 text-left text-sm hover:bg-secondary">

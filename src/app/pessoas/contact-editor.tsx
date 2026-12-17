@@ -15,7 +15,7 @@ export function ContactEditor({ contact, ticket, kind, name, phone }: {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const title = ticket ? "Salvar solicitante em Pessoas" : contact ? "Editar contato" : "Adicionar contato";
+  const title = ticket ? "Salvar contato em Pessoas" : contact ? "Editar contato" : "Adicionar contato";
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);

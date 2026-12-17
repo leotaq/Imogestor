@@ -144,6 +144,7 @@ model Contact {
 }
 
 model Ticket {
+  deletedAt DateTime?
   contactId String?  @db.Uuid
   contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Restrict)
   id                 String         @id @default(cuid())

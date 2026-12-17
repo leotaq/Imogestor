@@ -28,7 +28,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
   const page = Math.min(pages, Math.max(1, Math.floor(Number(params.pagina) || 1)));
   const contacts = where ? await getDatabase().contact.findMany({
     where, orderBy: [{ name: "asc" }, { id: "asc" }], take: 30, skip: (page-1)*30,
-    select: { ...contactFields, _count: { select: { tickets: true } } },
+    select: { ...contactFields, _count: { select: { tickets: { where: { deletedAt: null } } } } },
   }) : [];
   const url = (n: number) => "/pessoas?" + new URLSearchParams({ grupo: group, q, pagina: String(n) });
   return <OperationShell user={user} section="pessoas">

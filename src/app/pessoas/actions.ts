@@ -14,7 +14,7 @@ export async function findContacts(term: string, property?: string) {
   const query = z.string().trim().max(120).parse(term);
   if (query.length < 2 && !z.uuid().safeParse(property).success) return [];
   return getDatabase().contact.findMany({
-    where: query.length >= 2 ? contactFilter(query) : { tickets: { some: { sourcePropertyId: property } } },
+    where: query.length >= 2 ? contactFilter(query) : { tickets: { some: { deletedAt: null, sourcePropertyId: property } } },
     select: contactFields, take: 15, orderBy: [{ name: "asc" }, { id: "asc" }],
   });
 }
@@ -49,7 +49,7 @@ export async function saveContact(_: ActionFeedback, form: FormData): Promise<Ac
           requesterContact: order.requesterContact ?? contact.phone, requesterType: order.requesterType ?? contact.kind,
         } });
         await tx.ticketLog.create({ data: { ticketId: ticket, userId: user.id, isInternal: true,
-          action: "Contato vinculado", details: "Solicitante adicionado ao cadastro de pessoas." } });
+          action: "Contato vinculado", details: "Contato adicionado ao cadastro de pessoas." } });
       }
     });
   } catch (error) {

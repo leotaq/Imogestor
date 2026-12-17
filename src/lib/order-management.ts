@@ -1,0 +1,61 @@
+import { z } from "zod";
+import type { Prisma } from "@/generated/prisma/client";
+import { contactInput, resolveContact } from "@/lib/contacts";
+import { getNovabaseProperties } from "@/lib/novabase-catalog";
+import { managesTickets, type Actor } from "@/lib/ticket-policy";
+import { slaHours } from "@/lib/tickets";
+import { createTicketSchema, ticketId } from "@/lib/ticket-validation";
+import { lockedTicket, OperationError } from "@/lib/ticket-write";
+
+const target = { id: ticketId, version: z.iso.datetime() };
+export const orderChange = z.discriminatedUnion("intent", [
+  z.object({ ...target, intent: z.literal("delete"), protocol: z.string().trim().min(1).max(100) }),
+  createTicketSchema.pick({ category: true, urgency: true, description: true }).extend({
+    ...target, intent: z.literal("edit"),
+    propertyId: z.uuid().optional(),
+    contact: contactInput.optional(),
+  }),
+]);
+
+export async function changeOrder(tx: Prisma.TransactionClient, user: Actor, change: z.infer<typeof orderChange>) {
+  if (!managesTickets(user) || (change.intent === "delete" && user.role !== "ADMIN")) {
+    throw new OperationError("Você não tem permissão para esta operação.");
+  }
+  const { id } = change;
+  const current = await lockedTicket(tx, user, id);
+  if (current.updatedAt.toISOString() !== change.version) {
+    throw new OperationError("A ordem mudou. Atualize a página e confira os dados.");
+  }
+  if (change.intent === "delete") {
+    if (current.protocol !== change.protocol) throw new OperationError("Digite o protocolo da ordem para confirmar.");
+    await tx.ticket.update({ where: { id }, data: {
+      deletedAt: new Date(), approvalToken: null, approvalExpiresAt: null,
+      logs: { create: { userId: user.id, isInternal: true, action: "Ordem excluída", details: current.protocol } },
+    } });
+    return;
+  }
+
+  const { category, urgency, description, propertyId, contact } = change;
+  const changes: string[] = [];
+  const data: Prisma.TicketUncheckedUpdateInput = { category, urgency, description };
+  if (category !== current.category) changes.push("categoria");
+  if (description !== current.description) changes.push("descrição");
+  if (urgency !== current.urgency) {
+    changes.push("urgência e prazo");
+    data.slaDeadline = new Date(current.createdAt.getTime() + slaHours[urgency] * 3_600_000);
+  }
+  if (propertyId && propertyId !== current.sourcePropertyId) {
+    if (!(await getNovabaseProperties([propertyId], tx)).length) throw new OperationError("Imóvel indisponível.");
+    changes.push("imóvel");
+    data.propertyId = null;
+    data.sourcePropertyId = propertyId;
+  }
+  if (contact) {
+    const person = await resolveContact(tx, contact);
+    changes.push("contato");
+    Object.assign(data, { contactId: person.id, requesterName: person.name, requesterType: person.kind, requesterContact: person.phone });
+  }
+  if (!changes.length) return;
+  data.logs = { create: { userId: user.id, isInternal: true, action: "Ordem editada", details: "Campos alterados — " + changes.join(", ") } };
+  await tx.ticket.update({ where: { id }, data });
+}

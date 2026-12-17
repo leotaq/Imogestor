@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, FileText, LockKeyhole } from "lucide-react";
 import type { ReactNode } from "react";
+import { OrderManagement } from "@/components/order-management";
 import { OperationShell } from "@/components/operation-shell";
 import { AttachmentForm, NoteForm, PaymentForm, StatusForm, TriageForm } from "@/components/order-forms";
 import { StatusBadge, UrgencyBadge } from "@/components/ticket-display";
@@ -89,6 +90,11 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
           <p className="mt-2 text-sm text-muted-foreground">{ticket.property.title} · {categories[ticket.category]}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {staff && <OrderManagement canDelete={user.role === "ADMIN"} order={{
+            id: ticket.id, version: ticket.updatedAt.toISOString(), protocol: ticket.protocol,
+            property: ticket.property.code, description: ticket.description, category: ticket.category,
+            urgency: ticket.urgency, name: ticket.requesterName ?? "", phone: ticket.requesterContact ?? "", kind: ticket.requesterType,
+          }} />}
           <StatusBadge status={ticket.status} /><UrgencyBadge urgency={ticket.urgency} />
           {ticket.status === "FINALIZADO" && canReadReport(user) && <a href={`/api/ordens/${ticket.id}/laudo`} className={buttonVariants({ variant: "outline" })}>
             <FileText aria-hidden="true" /> Baixar laudo
@@ -101,9 +107,8 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
             <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{ticket.description}</p>
             <dl className="mt-5 grid gap-4 border-t pt-4 sm:grid-cols-2">
               <Detail label="Imóvel" value={[ticket.property.code, propertyAddress(ticket.property.address, ticket.property.city, ticket.property.state)].filter(Boolean).join(" · ")} />
-              {!invitedOnly && <Detail label="Solicitante" value={ticket.requester.name} />}
-              {!invitedOnly && ticket.requesterType && <Detail label="Vínculo com o imóvel" value={requesterTypes[ticket.requesterType]} />}
-              {ticket.requesterContact && <Detail label="WhatsApp do solicitante" value={ticket.requesterContact} />}
+              {!invitedOnly && <Detail label={ticket.requesterType ? requesterTypes[ticket.requesterType] : "Inquilino"} value={ticket.requester.name} />}
+              {ticket.requesterContact && <Detail label="WhatsApp de contato" value={ticket.requesterContact} />}
               {staff && <div className="sm:col-span-2">{ticket.contactId
                 ? <Link href={"/ordens?contato=" + ticket.contactId} className="text-sm font-medium text-primary underline">Ver ordens deste contato</Link>
                 : <ContactEditor ticket={ticket.id} kind={ticket.requesterType ?? undefined} name={ticket.requesterName ?? undefined} phone={ticket.requesterContact ?? undefined} />}</div>}

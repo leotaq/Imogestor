@@ -13,7 +13,7 @@ export function paymentGroup(paid: Date | null, status: string): "pagos" | "pend
 
 export function providerDocumentScope(providerId: string): Prisma.TicketWhereInput {
   return {
-    assignedProviderId: providerId,
+    deletedAt: null, assignedProviderId: providerId,
     status: { in: ["APROVADO_AGENDAMENTO", "EM_EXECUCAO", "CONCLUIDO_VALIDACAO", "FINALIZADO"] },
     paymentDocument: { in: ["NOTA_FISCAL", "RECIBO"] },
     quotes: { some: { providerId, status: "APROVADO" } },

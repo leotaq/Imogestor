@@ -36,7 +36,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
     escopo: internal ? parsedFilters.escopo : undefined,
     status: parsedFilters.status && allowedStatuses.includes(parsedFilters.status) ? parsedFilters.status : undefined,
   };
-  const contact = filters.contato ? await getDatabase().contact.findUnique({ where: { id: filters.contato }, select: { name: true } }) : null;
+  const contact = filters.contato ? await getDatabase().contact.findUnique({ where: { id: filters.contato }, select: { name: true, kind: true } }) : null;
   const where = await buildTicketFilter(user, filters.view === "quadro" ? { ...filters, status: undefined } : filters);
   const db = getDatabase();
   const now = currentTicketTime();
@@ -118,7 +118,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
             className="rounded-full border bg-card px-3 py-2 hover:border-primary aria-[current]:bg-primary aria-[current]:text-primary-foreground">{label}</Link>;
         })}
       </nav>}
-      {filters.contato && <p className="mb-3 text-sm font-semibold">Solicitante · {contact?.name ?? "Contato indisponível"}</p>}
+      {filters.contato && <p className="mb-3 text-sm font-semibold">{contact?.kind === "PROPRIETARIO" ? "Proprietário" : "Inquilino"} · {contact?.name ?? "Contato indisponível"}</p>}
       {filters.dia && <p className="mb-3 text-sm font-semibold">Registradas em {shortDate.format(parseSaoPauloDate(filters.dia)!)} · {filters.dia.slice(0,4)}</p>}
       <section aria-label="Filtros" className="mb-5 rounded-xl border bg-card p-4 shadow-xs">
         <form key={filterUrl(filters.view)} action="/ordens" className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(10rem,1.8fr)_repeat(3,minmax(0,1fr))_auto]">

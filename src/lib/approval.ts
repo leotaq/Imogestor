@@ -7,7 +7,7 @@ export const tokenHash = (token: string) => createHash("sha256").update(token).d
 
 export function approvalWhere(token: string) {
   return {
-    approvalToken: tokenHash(token), approvalExpiresAt: { gt: new Date() },
+    deletedAt: null, approvalToken: tokenHash(token), approvalExpiresAt: { gt: new Date() },
     status: "AGUARDANDO_APROVACAO" as const,
   };
 }

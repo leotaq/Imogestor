@@ -13,7 +13,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const user = (await auth())?.user;
   if (!z.uuid().safeParse(id).success || !user || (!managesTickets(user) && user.role !== "PRESTADOR")) return unavailable();
   const file = await getDatabase().financialDocument.findFirst({
-    where: { id, ...(user.role === "PRESTADOR" ? { providerId: user.id, ticket: providerDocumentScope(user.id) } : {}) },
+    where: { id, ...(user.role === "PRESTADOR" ? { providerId: user.id, ticket: providerDocumentScope(user.id) } : { ticket: { deletedAt: null } }) },
     select: { mime: true, kind: true, sizeBytes: true },
   });
   if (!file) return unavailable();

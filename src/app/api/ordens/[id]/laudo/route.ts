@@ -57,6 +57,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     protocol: ticket.protocol, propertyCode: ticket.property.code,
     address: propertyAddress(ticket.property.address, ticket.property.city, ticket.property.state),
     category: categories[ticket.category], urgency: urgencies[ticket.urgency], description: ticket.description,
+    requesterLabel: ticket.requesterType === "PROPRIETARIO" ? "Proprietário" : "Inquilino",
     requester: ticket.requester.name, createdAt: ticket.createdAt, finalizedAt: ticket.finalizedAt,
     scheduledStartAt: ticket.scheduledStartAt ?? ticket.scheduledAt, scheduledEndAt: ticket.scheduledEndAt ?? ticket.scheduledAt,
     paymentPayer: ticket.paymentPayer ? responsibilities[ticket.paymentPayer] : "A definir",

@@ -123,13 +123,13 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
         })(event);
       }} className="space-y-5">
       <input type="hidden" {...register("propertyId")} />
-      <section className="space-y-4 rounded-lg border p-4" aria-label="Dados do solicitante">
+      <section className="space-y-4 rounded-lg border p-4" aria-label="Dados do inquilino ou proprietário">
         <div>
           <h2 className="text-base font-semibold">Quem está solicitando?</h2>
           <p className="mt-1 text-sm text-muted-foreground">{contactId ? "Contato selecionado. Confira o vínculo e o WhatsApp." : "Ao abrir a ordem, o contato será salvo em Pessoas para uso futuro."}</p>
         </div>
         <input type="hidden" {...register("contactId")} />
-        {contactId ? <Button type="button" variant="outline" onClick={() => chooseContact()}>Trocar solicitante</Button>
+        {contactId ? <Button type="button" variant="outline" onClick={() => chooseContact()}>Trocar contato</Button>
           : <ContactSearch key={selectedPropertyId} property={selectedPropertyId} select={chooseContact} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Vínculo com o imóvel" id="ordem-solicitante-tipo">

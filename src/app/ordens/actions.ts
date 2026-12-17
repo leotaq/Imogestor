@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { orderChange, changeOrder } from "@/lib/order-management";
 import { resolveContact } from "@/lib/contacts";
 import { redirect } from "next/navigation";
 import { getDatabase } from "@/lib/db";
@@ -157,7 +158,7 @@ export async function markTicketPayment(_: ActionFeedback, form: FormData): Prom
       const ticket = await lockedTicket(tx, user, id);
       const allowed = (user.role === "SOLICITANTE" && ticket.requesterId === user.id) ||
         (user.role === "PRESTADOR" && ticket.assignedProviderId === user.id);
-      if (!allowed) throw new OperationError("Somente o solicitante ou o prestador atribuído podem atualizar o pagamento.");
+      if (!allowed) throw new OperationError("Somente o inquilino ou o prestador atribuído podem atualizar o pagamento.");
       if (ticket.status !== "CONCLUIDO_VALIDACAO" && ticket.status !== "FINALIZADO") {
         throw new OperationError("O pagamento só pode ser atualizado depois do término do serviço.");
       }
@@ -244,4 +245,23 @@ export async function addTicketMedia(_: ActionFeedback, form: FormData): Promise
   } catch (error) {
     return actionError(error);
   }
+}
+
+export async function manageOrder(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
+  const user = await requireUser(managementRoles);
+  const fields = Object.fromEntries(form);
+  const parsed = orderChange.safeParse({
+    ...fields, propertyId: fields.propertyId || undefined, contact: fields.replaceContact ? { kind: fields.kind, name: fields.name, phone: fields.phone } : undefined,
+  });
+  if (!parsed.success) return { error: "Confira o protocolo, os dados do contato e a descrição de 15 a 4000 caracteres." };
+  const change = parsed.data;
+  try {
+    await getDatabase().$transaction(tx => changeOrder(tx, user, change));
+  } catch (error) {
+    return actionError(error);
+  }
+  revalidatePath("/pessoas");
+  refreshTicket(change.id);
+  if (change.intent === "delete") redirect("/ordens");
+  return { success: "Alterações salvas." };
 }

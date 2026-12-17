@@ -18,7 +18,7 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
   const grupo = typeof raw === "string" ? raw : undefined;
   const group = grupo && (Object.hasOwn(labels, grupo) || grupo === "documentos" || grupo === "conferir") ? grupo : "todos";
   const quotes = await getDatabase().quote.findMany({
-    where: { status: "APROVADO", ticket: { status: { not: "CANCELADO" } } },
+    where: { status: "APROVADO", ticket: { deletedAt: null, status: { not: "CANCELADO" } } },
     orderBy: [{ approvedAt: "desc" }, { id: "desc" }],
     select: { id: true, totalCost: true, provider: { select: accountIdentity }, ticket: { select: {
       id: true, protocol: true, status: true, paymentPaidAt: true, paymentPayer: true, paymentDocument: true,
@@ -40,7 +40,7 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
   const nameOf = await getAccountNames(selected.map(row => row.provider));
   return <OperationShell user={user} section="financeiro">
     <h1 className="text-3xl font-semibold tracking-tight">Financeiro</h1>
-    <p className="mt-2 text-sm text-muted-foreground">Orçamentos aprovados de todo o período, exceto ordens canceladas. O solicitante ou prestador confirma o pagamento na ordem.</p>
+    <p className="mt-2 text-sm text-muted-foreground">Orçamentos aprovados de todo o período, exceto ordens canceladas. O inquilino ou prestador confirma o pagamento na ordem.</p>
     <nav aria-label="Situação financeira" className="my-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {Object.entries(labels).map(([key, label]) => {
         const matches = rows.filter(row => key === "todos" || row.stage === key);

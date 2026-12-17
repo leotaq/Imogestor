@@ -10,7 +10,7 @@ type ApprovedQuote = {
 };
 export type LaudoData = {
   protocol: string; propertyCode: string; address: string; category: string; urgency: string;
-  description: string; requester: string; responsibility: string; createdAt: Date;
+  description: string; requesterLabel: string; requester: string; responsibility: string; createdAt: Date;
   finalizedAt: Date | null; scheduledStartAt: Date | null; scheduledEndAt: Date | null;
   paymentPayer: string; paymentDocument: string; paymentPaidAt: Date | null; quote: ApprovedQuote | null;
   logs: { action: string; details: string; date: Date; author: string | null }[];
@@ -79,7 +79,7 @@ export function LaudoDocument({ data }: { data: LaudoData }) {
       </View>
       <View style={styles.metadata}>
         <Field label="Imóvel" value={`${data.propertyCode} · ${data.address}`} />
-        <Field label="Solicitante" value={data.requester} />
+        <Field label={data.requesterLabel} value={data.requester} />
         <Field label="Categoria e urgência" value={`${data.category} · ${data.urgency}`} />
         <Field label="Responsabilidade" value={data.responsibility} />
         <Field label="Abertura" value={dateTime.format(data.createdAt)} />

@@ -7,6 +7,7 @@ import { closedStatuses, nextStatus } from "@/lib/tickets";
 export type Actor = Session["user"];
 
 export const openQuoteInvitation = {
+  deletedAt: null,
   status: "EM_COTACAO",
   quotes: { none: { status: { in: ["ENVIADO_PROPRIETARIO", "APROVADO"] } } },
 } satisfies Prisma.TicketWhereInput;
@@ -47,6 +48,10 @@ export function managesTickets(user: Actor) {
 }
 
 export function ticketScope(user: Actor, mine = false): Prisma.TicketWhereInput {
+  return { deletedAt: null, ...visibility(user, mine) };
+}
+
+function visibility(user: Actor, mine: boolean): Prisma.TicketWhereInput {
   if (internalRoles.includes(user.role)) return mine ? { requesterId: user.id } : {};
   if (user.role === "PROPRIETARIO") return { property: { ownerId: user.id } };
   if (user.role === "PRESTADOR") return {

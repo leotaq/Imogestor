@@ -25,7 +25,7 @@ export async function resolveContact(tx: Prisma.TransactionClient, data: z.infer
   const key = { kind: data.kind, phone: data.phone, nameKey: nameKey(data.name) };
   if (id) {
     const match = await tx.contact.findFirst({ where: { id, ...key }, select: contactFields });
-    if (!match) throw new OperationError("O contato mudou. Selecione novamente ou cadastre um novo solicitante.");
+    if (!match) throw new OperationError("O contato mudou. Selecione novamente ou cadastre um novo contato.");
     return match;
   }
   // A chave composta permite que familiares compartilhem um telefone.

@@ -28,7 +28,7 @@ export default async function PropertyPage({ params, searchParams }: {
 
   const db = getDatabase();
   const requestedPage = z.coerce.number().int().min(1).max(100000).catch(1).parse((await searchParams).page);
-  const where = { sourcePropertyId: property.id };
+  const where = { deletedAt: null, sourcePropertyId: property.id };
   const [total, spending, eligible] = await Promise.all([
     db.ticket.count({ where }),
     db.quote.aggregate({

@@ -73,12 +73,12 @@ function createdOn(start: Date) {
 
 export function queueConditions(now: Date) {
   const tomorrow = new Date(parseSaoPauloDate(saoPauloDateInput(now))!.getTime() + day);
-  const open = { status: { notIn: closedStatuses } };
+  const open = { deletedAt: null, status: { notIn: closedStatuses } };
   return {
     abertas: open,
     atrasadas: { ...open, slaDeadline: { lt: now } },
     hoje: { ...open, slaDeadline: { gte: now, lt: tomorrow } },
-    pendentes: { status: { in: ["NOVO_CHAMADO", "EM_COTACAO", "AGUARDANDO_APROVACAO", "APROVADO_AGENDAMENTO"] } },
+    pendentes: { deletedAt: null, status: { in: ["NOVO_CHAMADO", "EM_COTACAO", "AGUARDANDO_APROVACAO", "APROVADO_AGENDAMENTO"] } },
     urgentes: { ...open, urgency: { in: ["ALTA", "EMERGENCIAL"] } },
   } satisfies Record<string, Prisma.TicketWhereInput>;
 }
@@ -98,16 +98,16 @@ export async function getDashboard(user: Actor) {
     db.ticket.count({ where: queues.hoje }),
     db.ticket.count({ where: queues.urgentes }),
     managesTickets(user) ? db.quote.aggregate({
-      where: { status: "APROVADO", approvedAt: { gte: monthStart, lt: monthEnd }, ticket: { status: { not: "CANCELADO" } } },
+      where: { status: "APROVADO", approvedAt: { gte: monthStart, lt: monthEnd }, ticket: { deletedAt: null, status: { not: "CANCELADO" } } },
       _sum: { totalCost: true },
     }) : null,
     db.ticket.findMany({
       where: queues.abertas, select: ticketSummary,
       orderBy: [{ slaDeadline: "asc" }, { protocol: "asc" }], take: 6,
     }),
-    db.ticket.groupBy({ by: ["status"], _count: { _all: true } }),
+    db.ticket.groupBy({ where: { deletedAt: null }, by: ["status"], _count: { _all: true } }),
     db.ticket.findMany({
-      where: { createdAt: { gte: days[0], lt: new Date(today.getTime() + day) } },
+      where: { deletedAt: null, createdAt: { gte: days[0], lt: new Date(today.getTime() + day) } },
       select: { createdAt: true },
     }),
   ]);
@@ -125,7 +125,7 @@ export async function getTicket(user: Actor, id: string) {
   const ticket = await getDatabase().ticket.findFirst({
     where: { ...ticketScope(user), id },
     select: {
-      ...ticketSummary,
+      ...ticketSummary, updatedAt: true,
       assignedProvider: { select: accountIdentity },
       assignedProviderId: true, requesterId: true, requesterName: true, responsibility: true,
       contactId: managesTickets(user),
@@ -168,7 +168,7 @@ export async function getTicket(user: Actor, id: string) {
     requesterContact: invitedOnly ? null : requesterContact,
     requester: invitedOnly ? { name: "" } : requesterName
       ? { name: requesterName }
-      : visibleRequester ? nameOf(visibleRequester) : { name: "Solicitante não identificado" },
+      : visibleRequester ? nameOf(visibleRequester) : { name: "Contato não identificado" },
     assignedProvider: visibleProvider ? nameOf(visibleProvider) : null,
     logs: logs.map(({ user, ...log }) => ({ ...log, user: user ? nameOf(user) : null })),
   };
