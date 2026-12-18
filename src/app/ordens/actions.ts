@@ -253,7 +253,9 @@ export async function manageOrder(_: ActionFeedback, form: FormData): Promise<Ac
   const parsed = orderChange.safeParse({
     ...fields, propertyId: fields.propertyId || undefined, contact: fields.replaceContact ? { kind: fields.kind, name: fields.name, phone: fields.phone } : undefined,
   });
-  if (!parsed.success) return { error: "Confira o protocolo, os dados do contato e a descrição de 15 a 4000 caracteres." };
+  if (!parsed.success) return { error: fields.intent === "delete"
+    ? "Atualize a página antes de excluir a ordem."
+    : "Confira os dados do contato e a descrição de 15 a 4000 caracteres." };
   const change = parsed.data;
   try {
     await getDatabase().$transaction(tx => changeOrder(tx, user, change));

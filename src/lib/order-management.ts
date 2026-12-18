@@ -9,7 +9,7 @@ import { lockedTicket, OperationError } from "@/lib/ticket-write";
 
 const target = { id: ticketId, version: z.iso.datetime() };
 export const orderChange = z.discriminatedUnion("intent", [
-  z.object({ ...target, intent: z.literal("delete"), protocol: z.string().trim().min(1).max(100) }),
+  z.object({ ...target, intent: z.literal("delete") }),
   createTicketSchema.pick({ category: true, urgency: true, description: true }).extend({
     ...target, intent: z.literal("edit"),
     propertyId: z.uuid().optional(),
@@ -27,7 +27,6 @@ export async function changeOrder(tx: Prisma.TransactionClient, user: Actor, cha
     throw new OperationError("A ordem mudou. Atualize a página e confira os dados.");
   }
   if (change.intent === "delete") {
-    if (current.protocol !== change.protocol) throw new OperationError("Digite o protocolo da ordem para confirmar.");
     await tx.ticket.update({ where: { id }, data: {
       deletedAt: new Date(), approvalToken: null, approvalExpiresAt: null,
       logs: { create: { userId: user.id, isInternal: true, action: "Ordem excluída", details: current.protocol } },

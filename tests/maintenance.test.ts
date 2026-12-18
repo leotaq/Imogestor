@@ -1,3 +1,4 @@
+import { orderChange } from "../src/lib/order-management";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { queueConditions, buildTicketFilter, getDashboard } from "../src/lib/ticket-queries";
@@ -44,4 +45,11 @@ test("exclusão retira a ordem de todos os perfis, convites e filas", () => {
   }
   assert.equal(openQuoteInvitation.deletedAt, null);
   for (const filter of Object.values(queueConditions(new Date()))) assert.equal(filter.deletedAt, null);
+});
+
+test("exclusão exige a ordem e a versão, sem digitação do protocolo", () => {
+  const command = { intent: "delete", id: "qa", version: new Date().toISOString() };
+  assert.deepEqual(orderChange.parse(command), command);
+  assert.equal(orderChange.safeParse({ ...command, version: undefined }).success, false);
+  assert.equal(orderChange.safeParse({ ...command, id: "" }).success, false);
 });

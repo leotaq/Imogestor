@@ -105,7 +105,7 @@ export function OrderManagement({ order, canDelete }: { order: Order; canDelete:
             <input type="hidden" name="intent" value={intent ?? ""} />
             <input type="hidden" name="id" value={order.id} />
             <input type="hidden" name="version" value={order.version} />
-            {deleting ? <label className={field}>Digite {order.protocol} para confirmar<Input name="protocol" required autoComplete="off" /></label> : <EditFields order={order} />}
+            {!deleting && <EditFields order={order} />}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="outline" disabled={pending} onClick={() => open(null)}>Cancelar</Button>
