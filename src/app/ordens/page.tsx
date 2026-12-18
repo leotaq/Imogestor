@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Columns3, List, Search } from "lucide-react";
+import { Columns3, List, Search, Trash2 } from "lucide-react";
 import type { TicketStatus } from "@/generated/prisma/enums";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,7 +97,10 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
             : internal ? "Acompanhe a demanda da imobiliária ou veja as solicitações que você abriu."
             : "Consulte e acompanhe as ocorrências de manutenção."}</p>
         </div>
-        {internal && <NewTicketLink />}
+        {internal && <div className="flex flex-wrap items-center gap-2">
+          {user.role === "ADMIN" && <Link href="/ordens/lixeira" className={buttonVariants({ variant: "outline" })}><Trash2 />Lixeira</Link>}
+          <NewTicketLink />
+        </div>}
       </header>
       {internal && <nav aria-label="Solicitações da equipe" className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-lg border bg-card p-1">
         {(["todas", "minhas"] as const).map((scope) => {

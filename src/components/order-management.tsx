@@ -90,7 +90,7 @@ export function OrderManagement({ order, canDelete }: { order: Order; canDelete:
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[92dvh] w-[min(34rem,calc(100%-2rem))] -translate-1/2 overflow-y-auto rounded-xl bg-card p-5 shadow-xl">
           <Dialog.Title className="text-lg font-semibold">{deleting ? "Excluir" : "Editar"} {order.protocol}{deleting && "?"}</Dialog.Title>
           <Dialog.Description className="mt-2 text-sm text-muted-foreground">{deleting
-            ? "A ordem sairá do painel, do financeiro e do histórico visível do imóvel. Os links perderão o acesso. Os dados e anexos ficarão preservados no banco."
+            ? "A ordem irá para a lixeira e sairá do painel e do financeiro. Um administrador poderá restaurá-la com os anexos. O link de aprovação será invalidado."
             : "A edição mantém o status, os orçamentos e os pagamentos registrados."}</Dialog.Description>
           <form className="mt-4 grid gap-4" onSubmit={event => {
             event.preventDefault();

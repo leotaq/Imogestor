@@ -264,6 +264,9 @@ export async function manageOrder(_: ActionFeedback, form: FormData): Promise<Ac
   }
   revalidatePath("/pessoas");
   refreshTicket(change.id);
-  if (change.intent === "delete") redirect("/ordens");
+  if (change.intent === "delete") {
+    revalidatePath("/ordens/lixeira");
+    redirect("/ordens");
+  }
   return { success: "Alterações salvas." };
 }

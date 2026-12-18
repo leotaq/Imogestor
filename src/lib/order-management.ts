@@ -5,9 +5,27 @@ import { getNovabaseProperties } from "@/lib/novabase-catalog";
 import { managesTickets, type Actor } from "@/lib/ticket-policy";
 import { slaHours } from "@/lib/tickets";
 import { createTicketSchema, ticketId } from "@/lib/ticket-validation";
-import { lockedTicket, OperationError } from "@/lib/ticket-write";
+import { lockTicket, lockedTicket, OperationError } from "@/lib/ticket-write";
 
 const target = { id: ticketId, version: z.iso.datetime() };
+export const restoreTarget = z.object(target);
+
+export async function restoreOrder(tx: Prisma.TransactionClient, user: Actor, input: z.infer<typeof restoreTarget>) {
+  if (user.role !== "ADMIN") throw new OperationError("Apenas administradores podem restaurar ordens.");
+  const { id, version } = input;
+  await lockTicket(tx, id);
+  const order = await tx.ticket.findFirst({
+    where: { id, deletedAt: { not: null }, updatedAt: new Date(version) },
+    select: { protocol: true, status: true },
+  });
+  if (!order) throw new OperationError("A ordem mudou ou já foi restaurada. Atualize a lixeira.");
+  await tx.ticket.update({ where: { id }, data: {
+    deletedAt: null,
+    logs: { create: { userId: user.id, isInternal: true, action: "Ordem restaurada",
+      details: order.protocol + (order.status === "AGUARDANDO_APROVACAO" ? " · Gere um novo link de aprovação." : "") } },
+  } });
+}
+
 export const orderChange = z.discriminatedUnion("intent", [
   z.object({ ...target, intent: z.literal("delete") }),
   createTicketSchema.pick({ category: true, urgency: true, description: true }).extend({
