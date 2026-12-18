@@ -31,6 +31,7 @@ replaceModule("../src/lib/storage.ts", { ...require("../src/lib/storage.ts"), me
 delete process.env.NOVABASE_STORAGE_KEY;
 process.env.PUBLIC_APP_URL = "https://example.invalid";
 
+const { trackTickets } = require("../src/app/acompanhar/actions.ts");
 const { submitPublicTicket } = require("../src/app/abrir-chamado/actions.ts");
 const { saveContact } = require("../src/app/pessoas/actions.ts");
 const { updateTriage, transitionTicket, addTicketMedia, markTicketPayment, manageOrder } = require("../src/app/ordens/actions.ts");
@@ -76,9 +77,25 @@ async function flow(tx) {
     WHERE length(btrim(code)) BETWEEN 1 AND 80 GROUP BY lower(btrim(code)) HAVING count(*) = 1 LIMIT 1`;
   const photo = async color => new File([await sharp({ create: { width: 60, height: 60, channels: 3, background: color } }).png().toBuffer()], "teste.png", { type: "image/png" });
   const contact = { name: tag, phone: "51999991234", kind: "INQUILINO" };
-  const intake = await run(null, submitPublicTicket, { code: property.code, cpf: "52998224725", name: tag,
+  const fields = { code: property.code, cpf: "52998224725", name: tag,
     requesterType: contact.kind, phone: contact.phone, website: "", description: "Vazamento na torneira da cozinha " + tag,
-    category: "HIDRAULICA", urgency: "MEDIA", files: await photo("red") });
+    category: "HIDRAULICA", urgency: "MEDIA" };
+  const intake = await run(null, submitPublicTicket, { ...fields, files: await photo("red") });
+  const second = await run(null, submitPublicTicket, { ...fields, category: "ELETRICA" });
+  const shared = await run(null, submitPublicTicket, { ...fields, cpf: "11144477735" });
+  async function track(phone = "(51) 99999-1234", cpf = "529.982.247-25") {
+    const data = new FormData();
+    data.set("phone", phone);
+    data.set("cpf", cpf);
+    return trackTickets(data);
+  }
+  const list = (await track()).tickets;
+  assert.deepEqual(list.map(row => row.protocol), [second.protocol, intake.protocol]);
+  assert.deepEqual(Object.keys(list[0]).sort(), ["category", "opened", "protocol", "schedule", "status"]);
+  assert.deepEqual((await track("+5551999991234", "11144477735")).tickets.map(row => row.protocol), [shared.protocol]);
+  assert.deepEqual((await track("51999991235")).tickets, []);
+  await tx.ticket.update({ where: { protocol: second.protocol }, data: { status: "CANCELADO" } });
+  console.log("OK consulta por telefone e CPF, dois chamados, isolamento e dados públicos");
   assert.ok(intake.protocol);
   const ticket = await tx.ticket.findUniqueOrThrow({ where: { protocol: intake.protocol } });
   id = ticket.id;
@@ -115,6 +132,7 @@ async function flow(tx) {
     await run(manager, manageOrder, request, true);
     await assert.rejects(run(admin, manageOrder, request), /redirect \/ordens$/);
     assert.equal(await read(), null);
+    assert.deepEqual((await track()).tickets, []);
     assert.equal(await getTicket(provider, id), null);
     const params = { searchParams: Promise.resolve({ q: ticket.protocol }) };
     actor = manager;
@@ -146,6 +164,10 @@ async function flow(tx) {
   await run(null, decideQuote, decision, true);
   assert.equal((await read()).assignedProviderId, provider.id);
   await run(manager, transitionTicket, { from: "APROVADO_AGENDAMENTO", to: "EM_EXECUCAO" });
+  const active = (await track()).tickets;
+  assert.equal(active.length, 1);
+  assert.equal(active[0].status, "Em execução");
+  assert.ok(active[0].schedule);
   const finish = { from: "EM_EXECUCAO", to: "CONCLUIDO_VALIDACAO" };
   await run(provider, transitionTicket, finish, true);
   await run(provider, addTicketMedia, { stage: "EXECUCAO_ANTES", files: await photo("blue") });
@@ -161,6 +183,10 @@ async function flow(tx) {
   assert.equal(await tx.financialDocument.count({ where: { ticketId: id } }), 1);
   assert.equal((await getTicketQuotes(manager, id)).find(row => row.status === "APROVADO").total, "155");
   assert.equal(files.size, 4);
+  assert.deepEqual((await track()).tickets, []);
+  for (let i = 0; i < 6; i++) assert.deepEqual((await track()).tickets, []);
+  assert.match((await track()).error, /Limite/);
+  console.log("OK cancelamento, lixeira, agenda, finalização e limite de consulta");
   console.log("OK recibo, conferência, pagamento e restauração da ordem paga");
   throw rollback;
 }

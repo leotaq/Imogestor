@@ -6,6 +6,12 @@ Com o perfil **Administrador**, abra [Ordens de serviço → Lixeira](https://im
 
 Se a etapa era **Aguardando aprovação**, gere e compartilhe um novo link. O anterior permanece inválido. Uma ordem cancelada continua cancelada e uma ordem paga continua finalizada.
 
+## Acompanhar chamados sem conta
+
+Abra [Acompanhar chamados](https://imogestor-lilac.vercel.app/acompanhar) e informe o telefone com DDD e o CPF usados na abertura. Clique em **Consultar chamados**. A lista mostra o protocolo, a categoria, a abertura, a etapa e as datas agendadas de cada chamado em aberto. Use **Nova consulta** ao terminar.
+
+Se o telefone é compartilhado, cada pessoa deve informar o próprio CPF. Chamados encerrados, cancelados ou na lixeira ficam fora da lista. Para ordens antigas ou abertas pela equipe, informe o protocolo à imobiliária.
+
 ## Exemplo de atendimento · Vazamento na cozinha
 
 1. **Inquilino** — Acesse [Abrir chamado](https://imogestor-lilac.vercel.app/abrir-chamado) sem login. Informe código do imóvel, CPF, nome e telefone. Selecione **Inquilino**, a categoria **Hidráulica** e a urgência. Descreva onde está o vazamento em pelo menos 15 caracteres, anexe uma foto se possível e clique em **Enviar chamado**. Guarde o protocolo.

@@ -144,6 +144,7 @@ model Contact {
 }
 
 model Ticket {
+  trackingKey String?
   deletedAt DateTime?
   contactId String?  @db.Uuid
   contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Restrict)
@@ -191,6 +192,7 @@ model Ticket {
   @@index([assignedProviderId])
   @@index([status, slaDeadline])
   @@index([contactId])
+  @@index([trackingKey])
 }
 
 model QuoteInvite {

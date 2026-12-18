@@ -28,7 +28,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {invitation ? "Entre com a conta convidada para abrir a ordem e consultar a cotação." : "Use seu nome de usuário, e-mail ou telefone com DDD e sua senha."}
         </p>
         <LoginForm invitation={invitation} />
-        <Link href="/abrir-chamado" className="mt-5 inline-block text-sm font-medium text-primary hover:underline">Abrir chamado de manutenção</Link>
+        <nav className="mt-5 grid gap-3 border-t pt-5 text-sm font-medium text-primary">
+          <Link href="/abrir-chamado" className="hover:underline">Abrir chamado de manutenção</Link>
+          <Link href="/acompanhar" className="hover:underline">Acompanhar chamados sem login</Link>
+        </nav>
       </section>
     </main>
   );

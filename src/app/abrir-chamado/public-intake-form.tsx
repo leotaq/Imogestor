@@ -18,10 +18,10 @@ export function PublicIntakeForm() {
   if (state.protocol) return <section className="rounded-xl border bg-card p-5" aria-live="polite">
     <h2 className="text-xl font-semibold">Chamado recebido</h2>
     <p className="mt-2">Protocolo <strong className="text-primary">{state.protocol}</strong></p>
-    <p className="mt-2 text-sm text-muted-foreground">Guarde este número para falar com a imobiliária.</p>
+    <p className="mt-2 text-sm text-muted-foreground">Guarde este número para falar com a imobiliária. Para acompanhar os chamados em aberto, use o telefone e o CPF informados.</p>
   </section>;
   return (
-    <form onSubmit={(event) => {
+    <form method="post" onSubmit={(event) => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);
       const files = data.getAll("files").filter((file) => file instanceof File && (file.size || file.name));
@@ -35,7 +35,7 @@ export function PublicIntakeForm() {
         <label className={field}>Código do imóvel<Input className="h-10 text-base" name="code" maxLength={80} required /></label>
         <label className={field}>CPF<Input className="h-10 text-base" name="cpf" inputMode="numeric" placeholder="000.000.000-00" maxLength={20} required /></label>
         <label className={field}>Nome completo<Input className="h-10 text-base" name="name" autoComplete="name" minLength={3} maxLength={120} required /></label>
-        <label className={field}>Telefone para contato<Input className="h-10 text-base" name="phone" type="tel" autoComplete="tel" maxLength={24} required /></label>
+        <label className={field}>Telefone com DDD<Input className="h-10 text-base" name="phone" type="tel" autoComplete="tel" maxLength={24} required /></label>
         <div className={field}>
           <label htmlFor="public-requester-type">Vínculo com o imóvel</label>
           <select id="public-requester-type" className={control} name="requesterType" required>
@@ -64,6 +64,7 @@ export function PublicIntakeForm() {
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" defaultValue="" />
       {uploadError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-destructive">Confira a quantidade e o tamanho dos arquivos.</p>}
       {state.error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-destructive">{state.error}</p>}
+      <p className="text-sm text-muted-foreground">Use este telefone e CPF para acompanhar seus chamados sem precisar criar uma conta.</p>
       <Button type="submit" disabled={pending || blocked} className="h-11 w-full sm:w-auto">{pending ? "Enviando…" : "Enviar chamado"}</Button>
     </form>
   );
