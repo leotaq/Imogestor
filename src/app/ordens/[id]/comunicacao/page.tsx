@@ -1,3 +1,4 @@
+import { isExecutive } from "@/lib/roles";
 import { ResumeMessages } from "./resume";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,7 +33,7 @@ export default async function Communication({params,searchParams}:{
       {garantia && !data.warranty && <p role="alert">Garantia indisponível. Confira a ordem antes de prosseguir.</p>}
       {data.cancelled ? <p>Comunicação suspensa porque a ordem foi cancelada.</p> :
         data.hold ? <ResumeMessages id={id} version={data.version} contacts={data.recipients}/> :
-        <Composer key={garantia} id={id} data={data} initial={garantia && data.warranty ? "warranty" : selected?.key ?? (item || convite || garantia || garantiaAtiva ? "manual" : undefined)} admin={user.role==="ADMIN"} />}
+        <Composer key={garantia} id={id} data={data} initial={garantia && data.warranty ? "warranty" : selected?.key ?? (item || convite || garantia || garantiaAtiva ? "manual" : undefined)} admin={isExecutive(user.role)} />}
       <section className="mt-6 rounded-xl border bg-card p-5">
         <h2 className="text-lg font-semibold">Histórico de comunicação</h2>
         {!data.history.length && <p className="mt-2 text-sm text-muted-foreground">Nenhum envio registrado nesta ordem.</p>}

@@ -1,3 +1,4 @@
+import { isExecutive } from "@/lib/roles";
 import { serviceHours } from "@/lib/sla";
 import { activeManagers } from "@/lib/assignments";
 import { internalReady } from "@/lib/internal-orders";
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Nova ordem de serviço" };
 export default async function NewTicketPage({ searchParams }: { searchParams: Promise<{ imovel?: string; contato?: string }> }) {
   const user = await requireUser(internalRoles);
   const canEditProperties = managementRoles.includes(user.role);
-  const managers = (user.role==="GESTOR" || user.role==="ADMIN") && await internalReady() ? await activeManagers(getDatabase()) : undefined;
+  const managers = (user.role==="GESTOR" || isExecutive(user.role)) && await internalReady() ? await activeManagers(getDatabase()) : undefined;
   const params = await searchParams;
   const id = z.uuid().safeParse(params.contato);
   const contact = id.success ? await getDatabase().contact.findUnique({ where: { id: id.data }, select: contactFields }) : null;

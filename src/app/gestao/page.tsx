@@ -1,9 +1,10 @@
+import {HrOverview} from "@/components/hr-overview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarDays, ArrowRight, CircleAlert, ClipboardList, Hourglass, CalendarClock, Wallet, ArrowUpRight } from "lucide-react";
 import { OperationShell, NewTicketLink } from "@/components/operation-shell";
 import { TicketTable } from "@/components/ticket-display";
-import { requireUser } from "@/lib/access";
+import { requireOverview } from "@/lib/access";
 import { buttonVariants } from "@/components/ui/button";
 import { internalRoles, managementRoles } from "@/lib/roles";
 import { getDashboard } from "@/lib/ticket-queries";
@@ -12,7 +13,8 @@ import { currency, statuses, saoPauloDateInput, shortDate, dateTime } from "@/li
 export const metadata: Metadata = { title: "Visão geral" };
 
 export default async function ManagementPage() {
-  const user = await requireUser(internalRoles);
+  const user = await requireOverview(internalRoles);
+  if(user.role==="RH")return <HrOverview user={user} section="dashboard"/>;
   const dashboard = await getDashboard(user);
   const metrics = [
     { title: "Ordens abertas", value: dashboard.open, icon: ClipboardList, tone: "bg-emerald-50 text-emerald-800", text: "Até a confirmação do pagamento", fila: "abertas" },

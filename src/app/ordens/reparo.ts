@@ -1,5 +1,6 @@
 "use server";
 
+import { executives } from "@/lib/roles";
 import { randomBytes, randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -30,7 +31,7 @@ const management=z.object({
 });
 
 export async function manageRepair(_:Feedback, form:FormData):Promise<Feedback>{
-  const actor=await requireUser(["GESTOR_PATRIMONIAL","ADMIN"]);
+  const actor=await requireUser(["GESTOR_PATRIMONIAL",...executives]);
   const parsed=management.safeParse({...Object.fromEntries(form),checks:form.getAll(form.get("intent")==="finish"?"verified":"checks")});
   if (!parsed.success) return {error:"Confira os campos da solicitação."};
   const {id,revision,intent,note,checks}=parsed.data;

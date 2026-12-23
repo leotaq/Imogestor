@@ -1,3 +1,4 @@
+import { personnelRoles } from "@/lib/roles";
 import { UserRound, Search } from "lucide-react";
 import { roleScope } from "@/lib/roles";
 import Link from "next/link";
@@ -15,14 +16,14 @@ import { ContactEditor } from "./contact-editor";
 
 export const metadata = { title: "Pessoas" };
 
-export default async function People({ searchParams }: { searchParams: Promise<{ grupo?: string; novo?: string; q?: string; pagina?: string }> }) {
-  const user = await requireUser(internalRoles);
+export default async function People({ searchParams }: { searchParams: Promise<{ editar?:string; grupo?: string; novo?: string; q?: string; pagina?: string }> }) {
+  const user = await requireUser([...internalRoles,"RH"]);
   const params = await searchParams;
   const tabs = [
-    ...(user.role === "ADMIN" ? [["equipe", "Equipe"], ["prestadores", "Prestadores"]] : []),
+    ...(personnelRoles.includes(user.role) ? [["equipe", "Equipe"], ["prestadores", "Prestadores"]] : []),
     ...(user.role === "GESTOR_PATRIMONIAL" ? [["prestadores", "Prestadores"]] : []),
     ["inquilinos", "Inquilinos"], ["proprietarios", "Proprietários"],
-    ...(user.role === "ADMIN" ? [["acessos", "Todos os acessos"]] : []),
+    ...(personnelRoles.includes(user.role) ? [["acessos", "Todos os acessos"]] : []),
   ];
   const [group, title] = tabs.find(([id]) => id === params.grupo) ?? tabs[0];
   const kind: ContactRow["kind"] | null = group === "inquilinos" ? "INQUILINO" : group === "proprietarios" ? "PROPRIETARIO" : null;
@@ -64,7 +65,7 @@ export default async function People({ searchParams }: { searchParams: Promise<{
       </ul>
       {!contacts.length && <p className="py-8 text-center text-sm text-muted-foreground">{q ? "Nenhum contato encontrado." : "Adicione o primeiro contato aqui ou durante a abertura de uma ordem."}</p>}
       {pages > 1 && <nav className="flex items-center gap-4 py-4 text-sm">{page > 1 && <Link href={url(page-1)}>Anterior</Link>}Página {page} de {pages}{page < pages && <Link href={url(page+1)}>Próxima</Link>}</nav>}
-    </section> : user.role === "GESTOR_PATRIMONIAL" && group === "prestadores" ? <ProviderDirectory /> : <Accounts group={group} create={params.novo === "prestador"} />}
+    </section> : user.role === "GESTOR_PATRIMONIAL" && group === "prestadores" ? <ProviderDirectory /> : <Accounts editSelf={params.editar==="me"&&user.role==="ADMIN"} group={group} create={params.novo === "prestador"} />}
   </OperationShell>;
 }
 

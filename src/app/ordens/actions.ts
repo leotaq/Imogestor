@@ -1,5 +1,6 @@
 "use server";
 
+import { executives } from "@/lib/roles";
 import { roleScope } from "@/lib/roles";
 
 import { serviceHours } from "@/lib/sla";
@@ -162,7 +163,7 @@ export async function updateTriage(_: ActionFeedback, form: FormData): Promise<A
 }
 
 export async function markTicketPayment(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
-  const user = await requireUser(["SOLICITANTE", "PRESTADOR", "ADMIN", "GESTOR_PATRIMONIAL"]);
+  const user = await requireUser(["SOLICITANTE", "PRESTADOR", ...executives, "GESTOR_PATRIMONIAL"]);
   const parsed = z.object({ id: ticketId, paid: z.enum(["true", "false"]) }).safeParse({
     id: form.get("id"), paid: form.get("paid"),
   });

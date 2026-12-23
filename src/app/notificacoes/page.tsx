@@ -1,9 +1,10 @@
+import {HrOverview} from "@/components/hr-overview";
 import { roleScope } from "@/lib/roles";
 import Link from "next/link";
 import { Bell, MessageCircle, Star, Check, ArrowUpRight, Clock3 } from "lucide-react";
 import { OperationShell } from "@/components/operation-shell";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { requireUser } from "@/lib/access";
+import { requireOverview } from "@/lib/access";
 import { assignmentRoles } from "@/lib/roles";
 import { getDatabase } from "@/lib/db";
 import { accountIdentity, getAccountNames } from "@/lib/novabase-catalog";
@@ -20,7 +21,8 @@ const levels = ["Normal","Alta","Prioritária","Emergencial"];
 const colors = ["bg-secondary text-primary","bg-amber-50 text-amber-900","bg-orange-100 text-orange-900","bg-red-100 text-red-900"];
 
 export default async function Notifications({searchParams}: {searchParams: Promise<Record<string,string|string[]|undefined>>}) {
-  const user = await requireUser(assignmentRoles);
+  const user = await requireOverview(assignmentRoles);
+  if(user.role==="RH")return <HrOverview user={user} section="avisos"/>;
   const feed = await noticeFeed(user);
   if (!feed) return <OperationShell user={user} section="avisos">Central indisponível até a atualização do banco de dados.</OperationShell>;
   const params = new URLSearchParams();

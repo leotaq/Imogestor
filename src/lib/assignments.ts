@@ -1,3 +1,4 @@
+import { isExecutive } from "./roles";
 import { roleScope } from "@/lib/roles";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -59,14 +60,14 @@ export async function assignOrder(tx: Prisma.TransactionClient, actor: Actor, in
   if (transfer ? current?.revision !== input.revision : !!current) {
     throw new OperationError("O responsável mudou. Atualize a ordem antes de continuar.");
   }
-  if (actor.role !== "ADMIN" && current && current.managerId !== actor.id) {
+  if (!isExecutive(actor.role) && current && current.managerId !== actor.id) {
     throw new OperationError("Apenas o responsável ou um administrador pode transferir a ordem.");
   }
   const managerId = transfer ? input.managerId : actor.id;
   if (current?.managerId === managerId) throw new OperationError("Selecione outro gestor.");
   const managers = await activeManagers(tx, [managerId, actor.id, ...(current ? [current.managerId] : [])]);
-  const next = !transfer && actor.role === "ADMIN" ? { name: actor.name || "Administrador" } : managers.find(m => m.id === managerId);
-  if (!next || (actor.role !== "ADMIN" && !managers.some(m => m.id === actor.id))) {
+  const next = !transfer && isExecutive(actor.role) ? { name: actor.name || "Administrador" } : managers.find(m => m.id === managerId);
+  if (!next || (!isExecutive(actor.role) && !managers.some(m => m.id === actor.id))) {
     throw new OperationError("Selecione um gestor patrimonial ativo.");
   }
   const data = { managerId, revision: randomUUID(), unread: transfer };

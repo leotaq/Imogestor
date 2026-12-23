@@ -1,5 +1,6 @@
 "use server";
 
+import { isExecutive } from "@/lib/roles";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -24,7 +25,7 @@ export async function technicalReview(_:ActionFeedback,form:FormData):Promise<Ac
       const old=await tx.technicalReview.findUnique({where:{ticketId:id}});
       if((old?.revision??"")!==revision) throw new OperationError("A revisão mudou. Atualize a página.");
       const assignment=await tx.ticketAssignment.findUnique({where:{ticketId:id}});
-      const manage=user.role==="ADMIN" || user.role==="GESTOR_PATRIMONIAL" && assignment?.managerId===user.id;
+      const manage=isExecutive(user.role) || user.role==="GESTOR_PATRIMONIAL" && assignment?.managerId===user.id;
       const provider=user.role==="PRESTADOR" && t.assignedProviderId===user.id;
       if(!reviewOptions(old?.phase,user.role!=="PRESTADOR",manage,provider,!!t.assignedProviderId).includes(phase))
         throw new OperationError("Ação indisponível para este perfil ou etapa.");

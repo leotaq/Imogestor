@@ -1,5 +1,6 @@
 "use server";
 
+import { personnelRoles } from "@/lib/roles";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
@@ -7,10 +8,10 @@ import type { ActionFeedback } from "@/lib/ticket-write";
 import { AccountError, applyUserChange, parseUserChange } from "@/lib/user-management";
 
 export async function manageUser(form: FormData): Promise<ActionFeedback> {
-  const actor = await requireUser(["ADMIN"]);
+  const actor = await requireUser(personnelRoles);
   let success: string;
   try {
-    const change = await parseUserChange(form);
+    const change = await parseUserChange(form,actor.role);
     success = await getDatabase().$transaction((tx) => applyUserChange(tx, actor, change));
   } catch (error) {
     if (error instanceof AccountError) return { error: error.message };
@@ -22,10 +23,10 @@ export async function manageUser(form: FormData): Promise<ActionFeedback> {
     return { error: "Não foi possível salvar a alteração. Tente novamente." };
   }
 
+  revalidatePath("/minha-conta");
   revalidatePath("/usuarios");
   revalidatePath("/pessoas");
   revalidatePath("/ordens", "layout");
   revalidatePath("/gestao");
-  revalidatePath("/minha-conta");
   return { success };
 }

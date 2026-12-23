@@ -1,8 +1,9 @@
+import {HrOverview} from "@/components/hr-overview";
 import { Bell, MessageCircle, Clock3, Repeat } from "lucide-react";
 import Link from "next/link";
 import { OperationShell } from "@/components/operation-shell";
 import { Button } from "@/components/ui/button";
-import { requireUser } from "@/lib/access";
+import { requireOverview } from "@/lib/access";
 import { assignmentRoles } from "@/lib/roles";
 import { getDatabase } from "@/lib/db";
 import { assignmentsReady, activeManagers } from "@/lib/assignments";
@@ -13,7 +14,8 @@ import { dateTime } from "@/lib/tickets";
 
 export const metadata={title:"Indicadores de desempenho"};
 export default async function Indicators({searchParams}:{searchParams:Promise<{dias?:string;gestor?:string}>}){
-  const user=await requireUser(assignmentRoles);
+  const user=await requireOverview(assignmentRoles);
+  if(user.role==="RH")return <HrOverview user={user} section="indicadores"/>;
   const params=await searchParams;
   const days=[7,30,90].includes(Number(params.dias))?Number(params.dias):30;
   const db=getDatabase();

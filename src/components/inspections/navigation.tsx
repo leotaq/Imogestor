@@ -1,11 +1,11 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { managementRoles } from "@/lib/roles";
+import { inspectionManagers } from "@/lib/roles";
 import type { Actor } from "@/lib/ticket-policy";
 
 export function InspectionNav({user,active}:{user:Actor;active:string}) {
-  const manager=managementRoles.includes(user.role);
+  const manager=inspectionManagers.includes(user.role);
   const links=[["lista",manager?"Solicitações":"Minhas vistorias","/vistorias"],
     ["agenda","Agenda","/vistorias/agenda"],["historico","Histórico","/vistorias/historico"],["avisos","Avisos","/vistorias/avisos"]];
   return <nav aria-label="Áreas de vistorias" className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-2">

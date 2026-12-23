@@ -1,10 +1,12 @@
+import {HrOverview} from "@/components/hr-overview";
+import { isExecutive } from "@/lib/roles";
 import { PropertyCode } from "@/components/property-code";
 import { propertyCodeLabel } from "@/lib/property-code";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { OperationShell } from "@/components/operation-shell";
-import { requireUser } from "@/lib/access";
+import { requireOverview } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { contractRoles, roleScope } from "@/lib/roles";
 import { getNovabaseProperties } from "@/lib/novabase-catalog";
@@ -30,8 +32,9 @@ export default async function Detail({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const user = await requireUser(contractRoles),
-    db = getDatabase(),
+  const user = await requireOverview(contractRoles);
+  if(user.role==="RH")return <HrOverview user={user} section="contratos" id={(await params).id}/>;
+  const db = getDatabase(),
     { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const r = await db.contractTask.findUnique({
@@ -42,7 +45,7 @@ export default async function Detail({
     },
   });
   if (!r) notFound();
-  const admin = user.role === "ADMIN",
+  const admin = isExecutive(user.role),
     manage = user.role !== "GESTOR_CONTRATOS",
     requester = isRequester(r, user),
     open = !terminal.includes(r.stage),

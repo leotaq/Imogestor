@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
-import { managementRoles, roleScope } from "./roles";
+import { inspectionManagers, roleScope } from "./roles";
 import { getNovabasePeople, getNovabaseProperties } from "./novabase-catalog";
 import { OperationError } from "./ticket-write";
 import type { Actor } from "./ticket-policy";
@@ -11,7 +11,7 @@ import { z } from "zod";
 
 type Tx=Prisma.TransactionClient;
 type InspectionRow=Prisma.InspectionGetPayload<object>;
-const manager=(a:Actor)=>managementRoles.includes(a.role);
+const manager=(a:Actor)=>inspectionManagers.includes(a.role);
 function requireManager(a:Actor) {
   if(!manager(a)) throw new OperationError("Apenas a gestão pode realizar esta ação.");
 }

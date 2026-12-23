@@ -1,3 +1,4 @@
+import { executives } from "@/lib/roles";
 import { PropertyMap } from "@/components/property-map";
 import { PropertyCode } from "@/components/property-code";
 import {getDatabase} from "@/lib/db";import {fmt,protocol} from "@/lib/contracts";
@@ -10,7 +11,7 @@ import { InspectionNav } from "@/components/inspections/navigation";
 import { InspectionAction } from "@/components/inspections/action-form";
 
 import { requireUser } from "@/lib/access";
-import { inspectionRoles, managementRoles, roleLabels } from "@/lib/roles";
+import { inspectionRoles, inspectionManagers, roleLabels } from "@/lib/roles";
 import { inspectionDetail, inspectionPeople } from "@/lib/inspection-queries";
 import { icons } from "@/components/inspections/icons";
 import { Badge } from "@/components/inspections/status";
@@ -34,7 +35,7 @@ export default async function InspectionDetail({params}:{params:Promise<{id:stri
   const row=await inspectionDetail(user,id.data);
   if(!row) notFound();
   const ct=await getDatabase().contractTask.findUnique({where:{inspectionId:row.id},select:{id:true,number:true,createdAt:true,delivery:true,visitDue:true,stage:true}});
-  const manager=managementRoles.includes(user.role), own=user.role==="VISTORIADOR"&&row.inspectorId===user.id;
+  const manager=inspectionManagers.includes(user.role), own=user.role==="VISTORIADOR"&&row.inspectorId===user.id;
   const inspectors=manager&&["SOLICITADA","AGENDADA","REAGENDAR"].includes(row.status)?await inspectionPeople():[];
   const day=row.scheduledStart?saoPauloDateInput(row.scheduledStart):"";
   const time=(d:Date|null)=>d?d.toLocaleTimeString("en-GB",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}):"";
@@ -53,7 +54,7 @@ export default async function InspectionDetail({params}:{params:Promise<{id:stri
   ];
   return <OperationShell user={user} section="vistorias">
     <InspectionNav user={user} active="lista"/>
-    {ct&&<div className="mb-4 rounded-lg bg-secondary p-4 text-sm">{["ADMIN","GESTOR"].includes(user.role)?<Link className="text-primary underline" href={"/contratos/"+ct.id}>{protocol(ct)}</Link>:protocol(ct)} · {ct.stage==="canceled"?"Cancelado":"Entrega "+fmt(ct.delivery)+" · Vistoria até "+fmt(ct.visitDue)}</div>}
+    {ct&&<div className="mb-4 rounded-lg bg-secondary p-4 text-sm">{[...executives,"GESTOR"].includes(user.role)?<Link className="text-primary underline" href={"/contratos/"+ct.id}>{protocol(ct)}</Link>:protocol(ct)} · {ct.stage==="canceled"?"Cancelado":"Entrega "+fmt(ct.delivery)+" · Vistoria até "+fmt(ct.visitDue)}</div>}
     <header className="mb-5 flex flex-wrap items-center gap-4">
       <div className="flex min-w-0 items-center gap-3">
         <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-secondary text-primary"><Icon aria-hidden/></span>

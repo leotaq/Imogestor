@@ -1,4 +1,5 @@
 "use server";
+import { isExecutive, executives } from "@/lib/roles";
 import { saoPauloDateInput } from "@/lib/tickets";
 import { warrantyClaims } from "@/lib/warranty";
 import { visitPeriod,visitTime } from "@/lib/visits";
@@ -22,7 +23,7 @@ export async function saveDefaults(_:ActionFeedback,form:FormData):Promise<Actio
 }
 
 export async function adjustDeadline(_:ActionFeedback,form:FormData):Promise<ActionFeedback>{
-  const user=await requireUser(["ADMIN","GESTOR_PATRIMONIAL"]);
+  const user=await requireUser([...executives,"GESTOR_PATRIMONIAL"]);
   const id=ticketId.safeParse(form.get("id"));
   const hours=hoursSchema.safeParse(form.get("hours"));
   const reason=String(form.get("reason")??"").trim();
@@ -32,7 +33,7 @@ export async function adjustDeadline(_:ActionFeedback,form:FormData):Promise<Act
     await getDatabase().$transaction(async tx=>{
       const ticket=await lockedTicket(tx,user,id.data);
       const assignment=await tx.ticketAssignment.findUnique({where:{ticketId:id.data}});
-      if(user.role!=="ADMIN" && assignment?.managerId!==user.id) throw new OperationError("Somente o gestor responsável ou o administrador pode ajustar o prazo.");
+      if(!isExecutive(user.role) && assignment?.managerId!==user.id) throw new OperationError("Somente o gestor responsável ou o administrador pode ajustar o prazo.");
       if(closedStatuses.includes(ticket.status) || ticket.status==="CONCLUIDO_VALIDACAO" || ticket.updatedAt.toISOString()!==form.get("version"))
         throw new OperationError("A ordem mudou ou já foi concluída. Atualize a página.");
       const deadline=new Date(ticket.createdAt.getTime()+hours.data*3600000);
@@ -49,7 +50,7 @@ export async function adjustDeadline(_:ActionFeedback,form:FormData):Promise<Act
 }
 
 export async function reschedule(_:ActionFeedback,form:FormData):Promise<ActionFeedback>{
-  const user=await requireUser(["ADMIN","GESTOR_PATRIMONIAL"]);
+  const user=await requireUser([...executives,"GESTOR_PATRIMONIAL"]);
   const field=(k:string)=>String(form.get(k)??"").trim();
   const id=ticketId.safeParse(form.get("id"));
   const from=visitTime(field("start"),field("from")),to=visitTime(field("end"),field("to"));
@@ -61,7 +62,7 @@ export async function reschedule(_:ActionFeedback,form:FormData):Promise<ActionF
     await getDatabase().$transaction(async tx=>{
       const ticket=await lockedTicket(tx,user,id.data);
       const assignment=await tx.ticketAssignment.findUnique({where:{ticketId:id.data}});
-      if(user.role!=="ADMIN" && assignment?.managerId!==user.id) throw new OperationError("Apenas o administrador ou o gestor responsável pode reagendar.");
+      if(!isExecutive(user.role) && assignment?.managerId!==user.id) throw new OperationError("Apenas o administrador ou o gestor responsável pode reagendar.");
       if(ticket.status!=="APROVADO_AGENDAMENTO" || !ticket.assignedProviderId || ticket.updatedAt.toISOString()!==field("version") || (await warrantyClaims([id.data],tx)).has(id.data))
         throw new OperationError("Atualize a ordem e confira a etapa e o prestador.");
       if(ticket.scheduledStartAt?.getTime()===from.getTime() && ticket.scheduledEndAt?.getTime()===to.getTime())

@@ -1,5 +1,6 @@
 "use server";
 
+import { executives } from "@/lib/roles";
 import { serviceHours } from "@/lib/sla";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
@@ -26,7 +27,7 @@ function people(form:FormData){
 }
 
 export async function createInternal(_:ActionFeedback,form:FormData):Promise<ActionFeedback>{
-  const user=await requireUser(["GESTOR","ADMIN"]);
+  const user=await requireUser(["GESTOR",...executives]);
   const input=intake.safeParse(Object.fromEntries(form));
   if (!input.success) return {error:"Confira imóvel, gestor patrimonial, categoria e descrição de 15 a 4.000 caracteres."};
   const {propertyId,managerId,category,urgency,description}=input.data;

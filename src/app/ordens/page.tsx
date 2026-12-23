@@ -1,3 +1,5 @@
+import {HrOverview} from "@/components/hr-overview";
+import { isExecutive } from "@/lib/roles";
 import { internalReady } from "@/lib/internal-orders";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,7 +12,7 @@ import { TicketTable } from "@/components/ticket-display";
 import { Kanban } from "@/components/kanban";
 import { assignmentsReady, managerLabels } from "@/lib/assignments";
 import { acknowledgeTransfer } from "./atribuicao";
-import { requireUser } from "@/lib/access";
+import { requireOverview } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { providerKanbanStatuses, ticketStatusFilter, transitionChoices } from "@/lib/ticket-policy";
 import { internalRoles, managementRoles } from "@/lib/roles";
@@ -30,7 +32,8 @@ const filterControls = [
 ] as const;
 
 export default async function TicketsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const user = await requireUser();
+  const user = await requireOverview();
+  if(user.role==="RH")return <HrOverview user={user} section="lista"/>;
   const assignments = await assignmentsReady(user);
   const internal = internalRoles.includes(user.role);
   const parsedFilters = ticketFilters.parse(await searchParams);
@@ -120,7 +123,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
             : "Consulte e acompanhe as ocorrências de manutenção."}</p>
         </div>
         {internal && <div className="flex flex-wrap items-center gap-2">
-          {user.role === "ADMIN" && <Link href="/ordens/lixeira" className={buttonVariants({ variant: "outline" })}><Trash2 />Lixeira</Link>}
+          {isExecutive(user.role) && <Link href="/ordens/lixeira" className={buttonVariants({ variant: "outline" })}><Trash2 />Lixeira</Link>}
           <NewTicketLink />
         </div>}
       </header>

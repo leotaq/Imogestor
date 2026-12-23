@@ -1,3 +1,4 @@
+import { isExecutive } from "./roles";
 import { z } from "zod";
 import { addDays } from "./inspection-calendar";
 import { parseSaoPauloDate } from "./tickets";
@@ -123,7 +124,7 @@ export function availableActions(
     const [from, , , who] = transitions[key];
     return (
       from.split(" ").includes(r.stage) &&
-      (user.role === "ADMIN" ||
+      (isExecutive(user.role) ||
         (who === "writer"
           ? user.role === "GESTOR_CONTRATOS" &&
             (key === "take" || r.managerId === user.id)
@@ -135,7 +136,7 @@ export const isRequester = (
   r: ContractTask,
   user: { id: string; role: string },
 ) =>
-  user.role === "ADMIN" ||
+  isExecutive(user.role) ||
   (user.role === "GESTOR" && user.id === r.requesterId);
 export function visitWarning(
   r: ContractTask,

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
-import { inspectionRoles, managementRoles, assignmentRoles } from "@/lib/roles";
+import { inspectionRoles, inspectionManagers, assignmentRoles } from "@/lib/roles";
 import { requestSchema } from "@/lib/inspections";
 import { changeInspection, changeSchema, createInspection } from "@/lib/inspection-service";
 import { actionError, OperationError, type ActionFeedback } from "@/lib/ticket-write";
@@ -17,19 +17,19 @@ function refresh(id:string) {
   revalidatePath("/vistorias/"+id);
 }
 export async function searchInspectionProperties(term:string) {
-  await requireUser(managementRoles);
+  await requireUser(inspectionManagers);
   const parsed=z.string().trim().max(120).safeParse(term);
   if(!parsed.success || parsed.data.length<2) return [];
   return (await searchNovabaseProperties(parsed.data,30)).map(p=>({id:p.id,code:p.code,address:p.address}));
 }
 export async function previousInspections(propertyId:string) {
-  await requireUser(managementRoles);
+  await requireUser(inspectionManagers);
   if(!z.uuid().safeParse(propertyId).success) return [];
   return getDatabase().inspection.findMany({where:{propertyId,status:"FINALIZADA"},
     select:{id:true,protocol:true,type:true},orderBy:{createdAt:"desc"},take:50});
 }
 export async function requestInspection(_:ActionFeedback,form:FormData):Promise<ActionFeedback> {
-  const actor=await requireUser(managementRoles);
+  const actor=await requireUser(inspectionManagers);
   const input=requestSchema.safeParse({...Object.fromEntries(form),priority:form.get("priority")==="on"});
   if(!input.success) return {error:"Confira os dados da solicitação."};
   let id:string;

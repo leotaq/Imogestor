@@ -1,5 +1,6 @@
 "use server";
 
+import { isExecutive } from "@/lib/roles";
 import { sharedContacts } from "@/lib/participants";
 import { internalOrders } from "@/lib/internal-orders";
 import { randomUUID } from "node:crypto";
@@ -33,7 +34,7 @@ export async function messageAction(raw: unknown): Promise<Preparation> {
   if (!result.success) return {error:"Confira os dados e o limite de 3.000 caracteres."};
   const {id,key,op,recipient,model,text,version,link,attempt}=result.data;
   const manual = key === "manual";
-  if (op==="dismiss" && actor.role!=="ADMIN") return {error:"Somente administradores podem dispensar."};
+  if (op==="dismiss" && !isExecutive(actor.role)) return {error:"Somente administradores podem dispensar."};
   if (manual && (["invite","approval"].includes(model) || op==="dismiss" || op==="later")) return {error:"Escolha a pendência correspondente."};
   if ((op==="later" || op==="dismiss") && !decisionReasons[op].includes(result.data.reason??""))
     return {error:"Selecione um motivo para registrar a decisão."};

@@ -1,3 +1,5 @@
+import {HrOverview} from "@/components/hr-overview";
+import { executives } from "@/lib/roles";
 import { PropertyMap } from "@/components/property-map";
 import { PropertyCode } from "@/components/property-code";
 import {fmt,protocol,stages,type Stage} from "@/lib/contracts";
@@ -12,7 +14,7 @@ import { z } from "zod";
 import { OperationShell } from "@/components/operation-shell";
 import { TicketTable } from "@/components/ticket-display";
 import { buttonVariants } from "@/components/ui/button";
-import { requireUser } from "@/lib/access";
+import { requireOverview } from "@/lib/access";
 import { managementRoles } from "@/lib/roles";
 import { getDatabase } from "@/lib/db";
 import { inspectionTypes } from "@/lib/inspections";
@@ -27,14 +29,15 @@ const pageSize = 20;
 export default async function PropertyPage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ visitas?:string; historico?:string; page?: string }>;
 }) {
-  const user = await requireUser(managementRoles);
+  const user = await requireOverview(managementRoles);
+  if(user.role==="RH")return <HrOverview user={user} section="imoveis" id={(await params).id}/>;
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const [property] = await getNovabaseProperties([id.data]);
   if (!property) notFound();
 
   const db = getDatabase();
-  const contracts=["ADMIN","GESTOR"].includes(user.role)?await db.contractTask.findMany({where:{propertyId:property.id},orderBy:{delivery:"desc"}}):null;
+  const contracts=[...executives,"GESTOR"].includes(user.role)?await db.contractTask.findMany({where:{propertyId:property.id},orderBy:{delivery:"desc"}}):null;
   const requestedPage = z.coerce.number().int().min(1).max(100000).catch(1).parse((await searchParams).page);
   const where = { deletedAt: null, sourcePropertyId: property.id };
   const [total, spending, eligible] = await Promise.all([

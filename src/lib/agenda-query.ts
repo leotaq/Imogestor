@@ -59,11 +59,11 @@ export async function agendaEntries(user: Actor, range: Range, now: Date) {
           },
         })
       : [],
-    internalRoles.includes(user.role)
+    (user.role==="RH" || internalRoles.includes(user.role))
       ? db.ticket.findMany({
           where: {
             AND: [
-              ticketScope(user),
+              user.role==="RH"?{deletedAt:null}:ticketScope(user),
               {
                 status: { not: "CANCELADO" },
                 OR: [
@@ -104,7 +104,7 @@ export async function agendaEntries(user: Actor, range: Range, now: Date) {
           },
         })
       : [],
-    contractRoles.includes(user.role)
+    (user.role==="RH" || contractRoles.includes(user.role))
       ? db.contractTask.findMany({
           where: {
             stage: { not: "canceled" },
@@ -209,7 +209,7 @@ export async function agendaEntries(user: Actor, range: Range, now: Date) {
   }
   const limits = new Set(contracts.map((c) => c.inspectionId));
   // A revised contract deadline can move out of this window. Ignore the old desired date.
-  if (contractRoles.includes(user.role)) {
+  if ((user.role==="RH" || contractRoles.includes(user.role))) {
     const candidates = visits
       .filter((v) => v.desiredBy && !limits.has(v.id))
       .map((v) => v.id);

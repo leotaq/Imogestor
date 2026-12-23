@@ -29,7 +29,7 @@ function refreshProperty(id?: string) {
 }
 
 export async function createNovabaseProperty(_: PropertyActionState, form: FormData): Promise<PropertyActionState> {
-  await requireUser([...managementRoles,"GESTOR_CONTRATOS"]);
+  await requireUser([...managementRoles,"GESTOR_CONTRATOS","RH"]);
   const parsed = createPropertySchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Confira o COD do imóvel, o logradouro e a cidade do imóvel." };
   const data = parsed.data;
@@ -63,7 +63,7 @@ export async function createNovabaseProperty(_: PropertyActionState, form: FormD
 }
 
 export async function updateNovabaseProperty(_: PropertyActionState, form: FormData): Promise<PropertyActionState> {
-  await requireUser(managementRoles);
+  await requireUser([...managementRoles,"RH"]);
   const parsed = updatePropertySchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Confira o COD do imóvel, o logradouro e a cidade do imóvel." };
   const { id, ...data } = parsed.data;

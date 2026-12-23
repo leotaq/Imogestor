@@ -1,3 +1,4 @@
+import { isExecutive, executives } from "./roles";
 import { z } from "zod";
 import type { Prisma, ContractTask } from "@/generated/prisma/client";
 import type { Actor } from "./ticket-policy";
@@ -86,7 +87,7 @@ export async function linkInspection(
   id: string,
 ) {
   if (
-    !["ADMIN", "GESTOR"].includes(a.role) ||
+    ![...executives,"GESTOR"].includes(a.role) ||
     r.stage === "canceled" ||
     !z.uuid().safeParse(id).success
   )
@@ -162,7 +163,7 @@ export async function createTask(
   a: Actor,
   input: z.infer<typeof taskSchema>,
 ) {
-  if (!["GESTOR", "ADMIN"].includes(a.role))
+  if (!["GESTOR", ...executives].includes(a.role))
     fail("Apenas a gestão de locações pode solicitar.");
   const {
     propertyId,
@@ -242,12 +243,12 @@ export async function changeTask(
     fail("O pedido mudou. Atualize a página.");
   const requester = isRequester(row, a);
   const writer = a.role === "GESTOR_CONTRATOS" && row.managerId === a.id;
-  if (intent === "link" && ["GESTOR", "ADMIN"].includes(a.role)) {
+  if (intent === "link" && ["GESTOR", ...executives].includes(a.role)) {
     await linkInspection(tx, row, a, input.inspectionId);
     return;
   }
   if (terminal.includes(row.stage)) fail("Pedido encerrado.");
-  if (intent === "visit" && ["GESTOR", "ADMIN"].includes(a.role)) {
+  if (intent === "visit" && ["GESTOR", ...executives].includes(a.role)) {
     await newVisit(tx, row, a, input.inspectorId);
     return;
   }
@@ -273,7 +274,7 @@ export async function changeTask(
   } else if (intent === "waive" && requester && !row.inspectionId) {
     data = { visitPlan: "waived", waiver: note };
     title = "Vistoria dispensada";
-  } else if (intent === "assign" && a.role === "ADMIN") {
+  } else if (intent === "assign" && isExecutive(a.role)) {
     const person = await tx.user.findFirst({
       where: {
         id: input.managerId,

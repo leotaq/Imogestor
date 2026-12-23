@@ -19,7 +19,7 @@ const filters = z.object({
 });
 
 export default async function PropertiesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const user = await requireUser(managementRoles);
+  const user = await requireUser([...managementRoles,"RH"]);
   const { q, page } = filters.parse(await searchParams);
   const properties = await searchNovabaseProperties(q, pageSize + 1, (page - 1) * pageSize);
   const urlFor = (page: number) => `/imoveis?${new URLSearchParams({ q, page: String(page) })}`;

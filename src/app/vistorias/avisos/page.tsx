@@ -9,14 +9,14 @@ import { InspectionNav } from "@/components/inspections/navigation";
 import { InspectionNoticeCard } from "@/components/inspections/notice-card";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
-import { assignmentRoles, inspectionRoles, managementRoles, roleLabels } from "@/lib/roles";
+import { assignmentRoles, inspectionRoles, inspectionManagers, roleLabels } from "@/lib/roles";
 import { accountIdentity, getAccountNames, getNovabaseProperties } from "@/lib/novabase-catalog";
 import { inspectionScope } from "@/lib/inspection-queries";
 import { whatsappPhoneSchema } from "@/lib/credentials";
 
 export default async function InspectionNotices({searchParams}:{searchParams:Promise<{historico?:string}>}) {
   const user=await requireUser(inspectionRoles), db=getDatabase();
-  const all=managementRoles.includes(user.role), canSend=assignmentRoles.includes(user.role);
+  const all=inspectionManagers.includes(user.role), canSend=assignmentRoles.includes(user.role);
   const history=(await searchParams).historico==="1";
   const rows=await db.inspectionNotice.findMany({where:{
     event:{inspection:inspectionScope(user)}, ...(all?{}:{recipientId:user.id,recipientRole:user.role}),...(history?{}:{supersededAt:null}),

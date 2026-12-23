@@ -1,3 +1,4 @@
+import { isExecutive } from "./roles";
 import { serviceHours } from "@/lib/sla";
 import { randomUUID } from "node:crypto";
 import { reviewScope } from "./messages";
@@ -17,7 +18,7 @@ const target = { id: ticketId, version: z.iso.datetime() };
 export const restoreTarget = z.object(target);
 
 export async function restoreOrder(tx: Prisma.TransactionClient, user: Actor, input: z.infer<typeof restoreTarget>) {
-  if (user.role !== "ADMIN") throw new OperationError("Apenas administradores podem restaurar ordens.");
+  if (!isExecutive(user.role)) throw new OperationError("Apenas administradores podem restaurar ordens.");
   const { id, version } = input;
   await lockTicket(tx, id);
   const order = await tx.ticket.findFirst({
@@ -51,7 +52,7 @@ export const orderChange = z.discriminatedUnion("intent", [
 ]);
 
 export async function changeOrder(tx: Prisma.TransactionClient, user: Actor, change: z.infer<typeof orderChange>) {
-  if (!managesTickets(user) || (change.intent === "delete" && user.role !== "ADMIN")) {
+  if (!managesTickets(user) || (change.intent === "delete" && !isExecutive(user.role))) {
     throw new OperationError("Você não tem permissão para esta operação.");
   }
   const { id } = change;

@@ -52,7 +52,7 @@ export function ticketScope(user: Actor, mine = false): Prisma.TicketWhereInput 
 }
 
 function visibility(user: Actor, mine: boolean): Prisma.TicketWhereInput {
-  if (user.role === "VISTORIADOR" || user.role === "GESTOR_CONTRATOS") return { id: { in: [] } };
+  if (user.role === "RH" || user.role === "VISTORIADOR" || user.role === "GESTOR_CONTRATOS") return { id: { in: [] } };
   if (internalRoles.includes(user.role)) return mine ? { requesterId: user.id } : {};
   if (user.role === "PROPRIETARIO") return { property: { ownerId: user.id } };
   if (user.role === "PRESTADOR") return {
@@ -86,7 +86,7 @@ export function attachmentStagesFor(user: Actor, ticket: OrderAccess): MediaStag
 }
 
 export function canReadReport(user: Actor) {
-  return user.role !== "PRESTADOR" && user.role !== "ATENDENTE" && user.role !== "VISTORIADOR" && user.role !== "GESTOR_CONTRATOS";
+  return user.role !== "RH" && user.role !== "PRESTADOR" && user.role !== "ATENDENTE" && user.role !== "VISTORIADOR" && user.role !== "GESTOR_CONTRATOS";
 }
 
 export function ticketLogScope(user: Actor): Prisma.TicketLogWhereInput {

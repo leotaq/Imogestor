@@ -1,12 +1,12 @@
 import { getDatabase } from "./db";
 import { accountIdentity, getAccountNames, getNovabasePeople, getNovabaseProperties } from "./novabase-catalog";
-import { managementRoles, roleScope } from "./roles";
+import { inspectionManagers, roleScope } from "./roles";
 import { canSeeInspection } from "./inspections";
 import type { Actor } from "./ticket-policy";
 import type { Prisma } from "@/generated/prisma/client";
 
 export function inspectionScope(actor:Actor):Prisma.InspectionWhereInput {
-  if(managementRoles.includes(actor.role)) return {};
+  if(inspectionManagers.includes(actor.role)) return {};
   if(actor.role==="VISTORIADOR") return {inspectorId:actor.id};
   return {id:{in:[]}};
 }

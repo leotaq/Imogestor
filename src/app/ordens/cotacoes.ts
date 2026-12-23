@@ -1,5 +1,6 @@
 "use server";
 
+import { isExecutive } from "@/lib/roles";
 import { roleScope } from "@/lib/roles";
 
 import { checkRepair } from "@/lib/owner-repair";
@@ -136,7 +137,7 @@ export async function revokeInvitation(_:ActionFeedback,form:FormData):Promise<A
       await lockedTicket(tx,user,id);
       await checkRepair(tx,id);
       const order=await tx.ticket.findFirst({where:{id,...openQuoteInvitation},select:{assignment:{select:{managerId:true}}}});
-      if(!order || (user.role!=="ADMIN" && order.assignment?.managerId!==user.id))
+      if(!order || (!isExecutive(user.role) && order.assignment?.managerId!==user.id))
         throw new OperationError("A cotação deve estar aberta e sob sua responsabilidade.");
       const invite=await tx.quoteInvite.findFirst({where:{ticketId:id,providerId:provider,invitationId:invitation.data},
         select:{provider:{select:{name:true}}}});

@@ -1,3 +1,5 @@
+import {HrOverview} from "@/components/hr-overview";
+import { isExecutive } from "@/lib/roles";
 import { PropertyCode } from "@/components/property-code";
 import { roleLabels } from "@/lib/roles";
 import { roleScope } from "@/lib/roles";
@@ -29,7 +31,7 @@ import { OperationShell } from "@/components/operation-shell";
 import { canReversePayment } from "@/lib/payment-permissions";
 import { AttachmentForm, NoteForm, PaymentForm, StatusForm, TriageForm } from "@/components/order-forms";
 import { StatusBadge, UrgencyBadge } from "@/components/ticket-display";
-import { requireUser } from "@/lib/access";
+import { requireOverview } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { attachmentStagesFor, canReadReport, managesTickets, transitionChoices } from "@/lib/ticket-policy";
 import { ContactEditor } from "@/app/pessoas/contact-editor";
@@ -61,7 +63,8 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
 }
 
 export default async function TicketDetail({ params }: { params: Promise<{ id: string }> }) {
-  const user = await requireUser();
+  const user = await requireOverview();
+  if(user.role==="RH")return <HrOverview user={user} section="lista" id={(await params).id}/>;
   const result = ticketId.safeParse((await params).id);
   if (!result.success) notFound();
   const ticket = await getTicket(user, result.data);
@@ -73,7 +76,7 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
     where: { ticketId: ticket.id }, include: { manager: { select: accountIdentity } },
   }) : null;
   const manager = assignment ? (await getAccountNames([assignment.manager]))(assignment.manager).name : null;
-  const transfer = assignments && assignment && (user.role === "ADMIN" || assignment.managerId === user.id);
+  const transfer = assignments && assignment && (isExecutive(user.role) || assignment.managerId === user.id);
   const managers = transfer && !closedStatuses.includes(ticket.status)
     ? (await activeManagers(getDatabase())).filter(m => m.id !== assignment.managerId) : [];
   const staff = managesTickets(user);
@@ -138,7 +141,7 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {assignments && <Link href={"/ordens/"+ticket.id+"/comunicacao"} className={buttonVariants()}>Comunicação</Link>}
-          {staff && !onHold && <OrderManagement canDelete={user.role === "ADMIN"} order={{internal:!!internal,
+          {staff && !onHold && <OrderManagement canDelete={isExecutive(user.role)} order={{internal:!!internal,
             id: ticket.id, version: ticket.updatedAt.toISOString(), protocol: ticket.protocol,
             property: ticket.property.code, description: ticket.description, category: ticket.category,
             urgency: ticket.urgency, name: ticket.requesterName ?? "", phone: ticket.requesterContact ?? "", kind: ticket.requesterType,
@@ -157,9 +160,9 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
       {staff && !onHold && ["NOVO_CHAMADO","EM_COTACAO"].includes(ticket.status) &&
         <WarrantyPanel version={responsible && await claimsReady() ? ticket.updatedAt.toISOString() : undefined} id={ticket.id} contact={assignments && !intakeBlocked} canReview={!intakeBlocked}/>}
       {user.role!=="ATENDENTE" && ["CONCLUIDO_VALIDACAO","FINALIZADO"].includes(ticket.status) &&
-        <ReviewPanel id={ticket.id} staff={staff} manage={responsible || user.role==="ADMIN"}
+        <ReviewPanel id={ticket.id} staff={staff} manage={responsible || isExecutive(user.role)}
           provider={user.role==="PRESTADOR"} hasProvider={!!ticket.assignedProviderId} notify={assignments}/>}
-      {!claim && ticket.status==="APROVADO_AGENDAMENTO" && ticket.assignedProvider && (responsible || user.role==="ADMIN") &&
+      {!claim && ticket.status==="APROVADO_AGENDAMENTO" && ticket.assignedProvider && (responsible || isExecutive(user.role)) &&
         <VisitForm id={ticket.id} version={ticket.updatedAt.toISOString()} today={saoPauloDateInput(new Date())}/>}
       {claim && <section className="mb-5 rounded-xl border border-primary/30 bg-card p-5 text-sm shadow-xs">
         <h2 className="text-lg font-semibold">Reparo em garantia · {ticket.assignedProvider?.name}</h2>
@@ -189,7 +192,7 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
               <Detail label="Abertura" value={dateTime.format(ticket.createdAt)} />
               {ticket.openedBy && <Detail label="Registrada por" value={ticket.openedBy} />}
               <Detail label="Prazo SLA" value={dateTime.format(ticket.slaDeadline)} />
-              {!closed && ticket.status!=="CONCLUIDO_VALIDACAO" && (responsible || user.role==="ADMIN") && <div className="sm:col-span-2"><Deadline id={ticket.id} version={ticket.updatedAt.toISOString()} opened={ticket.createdAt.getTime()} initial={Math.round((ticket.slaDeadline.getTime()-ticket.createdAt.getTime())/3600000)} /></div>}
+              {!closed && ticket.status!=="CONCLUIDO_VALIDACAO" && (responsible || isExecutive(user.role)) && <div className="sm:col-span-2"><Deadline id={ticket.id} version={ticket.updatedAt.toISOString()} opened={ticket.createdAt.getTime()} initial={Math.round((ticket.slaDeadline.getTime()-ticket.createdAt.getTime())/3600000)} /></div>}
               <Detail label="Responsabilidade" value={claim ? "Garantia do prestador" : ticket.responsibility ? responsibilities[ticket.responsibility] : "A definir"} />
               {repairDeadline && <Detail label="Execução" value={repair?.executor ?? "Por conta do proprietário"} />}
               {repairDeadline && <Detail label="Prazo acordado" value={dateTime.format(repairDeadline)} />}
@@ -214,10 +217,10 @@ export default async function TicketDetail({ params }: { params: Promise<{ id: s
               {invitationsOpen && (availableProviders.length > 0
                 ? <InviteForm id={ticket.id} providers={availableProviders} />
                 : <p className="text-sm text-muted-foreground">Nenhum prestador disponível para um novo convite.{" "}
-                  {user.role === "ADMIN" && <Link href="/pessoas?grupo=prestadores" className="font-medium text-primary hover:underline">Gerenciar prestadores</Link>}
+                  {isExecutive(user.role) && <Link href="/pessoas?grupo=prestadores" className="font-medium text-primary hover:underline">Gerenciar prestadores</Link>}
                 </p>)}
               {ticket.status === "NOVO_CHAMADO" && <p className="text-sm text-muted-foreground">Mova a ordem para Em cotação para gerar convites.</p>}
-              <ProviderInvitationList canRevoke={responsible || user.role==="ADMIN"} invitations={invitations} orderId={assignments ? ticket.id : undefined} />
+              <ProviderInvitationList canRevoke={responsible || isExecutive(user.role)} invitations={invitations} orderId={assignments ? ticket.id : undefined} />
             </div>}
             {staff && !onHold && publishable.length > 0 && (ticket.status === "EM_COTACAO" || ticket.status === "AGUARDANDO_APROVACAO") &&
               <PublishQuoteForm id={ticket.id} quotes={publishable} recipient={ticket.approvalRecipient} />}

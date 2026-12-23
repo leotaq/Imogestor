@@ -1,9 +1,10 @@
+import {HrOverview} from "@/components/hr-overview";
 import { PropertyCode } from "@/components/property-code";
 import { propertyCodeLabel } from "@/lib/property-code";
 import Link from "next/link";
 import { CalendarDays, FileText, Clock3 } from "lucide-react";
 import { OperationShell } from "@/components/operation-shell";
-import { requireUser } from "@/lib/access";
+import { requireOverview } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { contractRoles } from "@/lib/roles";
 import { getNovabaseProperties } from "@/lib/novabase-catalog";
@@ -27,8 +28,9 @@ export default async function Contracts({
 }: {
   searchParams: Promise<Record<string, string>>;
 }) {
-  const user = await requireUser(contractRoles),
-    db = getDatabase(),
+  const user = await requireOverview(contractRoles);
+  if(user.role==="RH")return <HrOverview user={user} section="contratos"/>;
+  const db = getDatabase(),
     { view = "lista", status = "", q = "" } = await searchParams;
   const config = view === "config" && user.role === "ADMIN",
     history = view === "historico",

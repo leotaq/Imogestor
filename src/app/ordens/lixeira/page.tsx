@@ -1,3 +1,4 @@
+import { executives } from "@/lib/roles";
 import { PropertyCode } from "@/components/property-code";
 import Link from "next/link";
 import { ArrowLeft, Trash2 } from "lucide-react";
@@ -16,7 +17,7 @@ export const metadata = { title: "Lixeira de ordens" };
 const size = 20;
 
 export default async function TrashPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  const user = await requireUser(["ADMIN"]);
+  const user = await requireUser(executives);
   const params = await searchParams;
   const q = z.string().trim().max(120).catch("").parse(params.q);
   const page = z.coerce.number().int().min(1).max(100000).catch(1).parse(params.page);

@@ -1,4 +1,5 @@
 "use server";
+import { executives } from "@/lib/roles";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -38,7 +39,7 @@ export async function visitOptions(propertyId: string) {
   });
 }
 export async function matchingContracts(propertyId: string) {
-  const user = await requireUser(["ADMIN", "GESTOR", "GESTOR_PATRIMONIAL"]);
+  const user = await requireUser([...executives, "GESTOR", "GESTOR_PATRIMONIAL","RH"]);
   if (!documentReviewRoles.includes(user.role)) return [];
   const rows = await getDatabase().contractTask.findMany({
     where: { propertyId, stage: { not: "canceled" }, inspectionId: null },

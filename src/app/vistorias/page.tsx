@@ -5,7 +5,7 @@ import { OperationShell } from "@/components/operation-shell";
 import { InspectionNav } from "@/components/inspections/navigation";
 import { InspectionList } from "@/components/inspections/list";
 import { requireUser } from "@/lib/access";
-import { inspectionRoles, managementRoles } from "@/lib/roles";
+import { inspectionRoles, inspectionManagers } from "@/lib/roles";
 import { inspectionStatuses, inspectionTypes } from "@/lib/inspections";
 import { inspectionRows } from "@/lib/inspection-queries";
 
@@ -26,7 +26,7 @@ export default async function InspectionsPage({searchParams}:{searchParams:Promi
   }
   return <OperationShell user={user} section="vistorias">
     <h1 className="text-3xl font-semibold tracking-tight">Vistorias</h1>
-    <p className="mt-2 mb-5 text-sm text-muted-foreground">{managementRoles.includes(user.role)?"Organize as visitas. A execução e os laudos ficam no SAMI.":"Agende suas visitas e informe a realização no SAMI."}</p>
+    <p className="mt-2 mb-5 text-sm text-muted-foreground">{inspectionManagers.includes(user.role)?"Organize as visitas. A execução e os laudos ficam no SAMI.":"Agende suas visitas e informe a realização no SAMI."}</p>
     <InspectionNav user={user} active="lista"/>
     <form className="mb-5 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
       {propertyId && <input type="hidden" name="imovel" value={propertyId}/>}

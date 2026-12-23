@@ -1,3 +1,4 @@
+import { executives } from "./roles";
 import { z } from "zod";
 import type { InspectionStatus, InspectionType } from "@/generated/prisma/enums";
 import { parseSaoPauloDate, saoPauloDateInput } from "./tickets";
@@ -32,7 +33,7 @@ export function scheduleWindow(day:string,from:string,to:string,now=new Date()) 
   return {start,end};
 }
 export function canSeeInspection(actor:{id:string;role:string}, row:{inspectorId:string|null}) {
-  return ["ADMIN","GESTOR","GESTOR_PATRIMONIAL"].includes(actor.role) ||
+  return [...executives,"GESTOR","GESTOR_PATRIMONIAL","RH"].includes(actor.role) ||
     actor.role==="VISTORIADOR" && actor.id===row.inspectorId;
 }
 export function propertyInspectionKind(type:InspectionType) {

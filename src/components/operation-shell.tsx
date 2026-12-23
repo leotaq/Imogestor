@@ -13,23 +13,24 @@ import { cn } from "@/lib/utils";
 type Section = "agenda" | "contratos" | "indicadores" | "avisos" | "financeiro" | "dashboard" | "lista" | "quadro" | "nova" | "detalhe" | "pessoas" | "imoveis" | "vistorias";
 
 export function OperationShell({ user, section, children }: { user: Actor; section: Section; children: ReactNode }) {
+  const hr=user.role==="RH";
   const canNotify = assignmentRoles.includes(user.role);
   const canInspectNotify = inspectionRoles.includes(user.role);
   const available = accountRoles(user.role, user.roles);
   const inspectionRole = inspectionRoles.includes(user.role) ? user.role : available.find(r => inspectionRoles.includes(r));
-  const contractRole = contractRoles.includes(user.role) ? user.role : available.find(r=>contractRoles.includes(r));
+  const contractRole = hr || contractRoles.includes(user.role) ? user.role : available.find(r=>contractRoles.includes(r));
   const maintenanceRole = !["VISTORIADOR","GESTOR_CONTRATOS"].includes(user.role) ? user.role
     : available.find(r => managementRoles.includes(r)) ?? available.find(r => !["VISTORIADOR","GESTOR_CONTRATOS"].includes(r));
   const navigation = [
-    ...(canNotify ? [{ id: "avisos", label: "Notificações", href: "/notificacoes", icon: Bell }] : []),
-    ...(internalRoles.includes(user.role) ? [{ id: "dashboard", label: "Visão geral", href: "/gestao", icon: LayoutDashboard }] : []),
-    ...(canNotify ? [{id:"indicadores",label:"Indicadores",href:"/indicadores",icon:ChartColumn}] : []),
+    ...(hr || canNotify ? [{ id: "avisos", label: "Notificações", href: "/notificacoes", icon: Bell }] : []),
+    ...(hr || internalRoles.includes(user.role) ? [{ id: "dashboard", label: "Visão geral", href: "/gestao", icon: LayoutDashboard }] : []),
+    ...(hr || canNotify ? [{id:"indicadores",label:"Indicadores",href:"/indicadores",icon:ChartColumn}] : []),
     ...(inspectionRole ? [{ id: "vistorias", label: "Vistorias", href: "/vistorias", icon: ClipboardCheck, switchTo: inspectionRole, destination: "vistorias" }] : []),
     ...(contractRole ? [{id:"contratos",label:"Contratos",href:"/contratos",icon:FileSignature,switchTo:contractRole,destination:"contratos"}] : []),
     ...(maintenanceRole ? [{ id: "lista", label: "Manutenções", href: "/ordens", icon: Wrench, switchTo: maintenanceRole, destination: "manutencoes" }] : []),
     ...(teamRoles.includes(user.role) ? [{ id: "agenda", label: "Agenda Geral", href: "/agenda", icon: CalendarDays }] : []),
-    ...(managesTickets(user) ? [{ id: "financeiro", label: "Financeiro", href: "/financeiro", icon: Wallet }, { id: "imoveis", label: "Imóveis", href: "/imoveis", icon: Building2 }] : []),
-    ...(internalRoles.includes(user.role) ? [{ id: "pessoas", label: "Pessoas", href: "/pessoas", icon: UsersRound }] : []),
+    ...(hr ? [{ id: "imoveis", label: "Imóveis", href: "/imoveis", icon: Building2 }] : managesTickets(user) ? [{ id: "financeiro", label: "Financeiro", href: "/financeiro", icon: Wallet }, { id: "imoveis", label: "Imóveis", href: "/imoveis", icon: Building2 }] : []),
+    ...(hr || internalRoles.includes(user.role) ? [{ id: "pessoas", label: "Pessoas", href: "/pessoas", icon: UsersRound }] : []),
   ];
 
   const active = section === "quadro" || section === "nova" || section === "detalhe" ? "lista" : section;
