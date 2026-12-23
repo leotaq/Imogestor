@@ -23,6 +23,7 @@ export const ticketFilters = z.object({
   fila: z.enum(Object.keys(queues) as (keyof typeof queues)[]).optional().catch(undefined),
   dia: z.string().refine((s) => Boolean(parseSaoPauloDate(s))).optional().catch(undefined),
   contato: z.uuid().optional().catch(undefined),
+  gestor: z.enum(["eu", "sem"]).optional().catch(undefined),
   escopo: z.literal("minhas").optional().catch(undefined),
   q: z.string().trim().max(120).catch("").default(""),
   status: statusEnum.optional().catch(undefined),

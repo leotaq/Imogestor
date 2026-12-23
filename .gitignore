@@ -18,3 +18,8 @@ npm-debug.log*
 /backups/
 .vercel
 /supabase/.temp/
+*.asc
+*.pgp
+*.gpg
+*.key
+*.backup

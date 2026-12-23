@@ -15,7 +15,7 @@ export default async function ApprovalPage({ params }: { params: Promise<{ token
   const { token } = await params;
   const approval = await getApproval(token);
   if (!approval) return <PublicShell>
-    <h1 className="text-3xl font-semibold tracking-tight">Link indisponível</h1>
+    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Link indisponível</h1>
     <p className="mt-2 text-sm text-muted-foreground">O link expirou ou a decisão já foi registrada. Fale com a imobiliária se precisar de ajuda.</p>
   </PublicShell>;
 
@@ -29,7 +29,7 @@ export default async function ApprovalPage({ params }: { params: Promise<{ token
   return <PublicShell>
     <header className="mb-5">
       <p className="mb-2 text-sm font-semibold text-primary">{approval.protocol}</p>
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Aprovação de orçamento</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Aprovação de orçamento</h1>
       <p className="mt-2 text-sm text-muted-foreground">Link válido até {approval.approvalExpiresAt ? dateTime.format(approval.approvalExpiresAt) : "a decisão"}.</p>
     </header>
     <section className="mb-5 rounded-xl border bg-card p-4 sm:p-6">

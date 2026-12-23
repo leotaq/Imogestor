@@ -7,9 +7,23 @@ export const statuses = {
   APROVADO_AGENDAMENTO: "Aprovado · Agendamento",
   EM_EXECUCAO: "Em execução",
   CONCLUIDO_VALIDACAO: "Terminado · aguardando pagamento",
-  FINALIZADO: "Finalizado · pago",
+  FINALIZADO: "Finalizado",
   CANCELADO: "Cancelado",
 } satisfies Record<TicketStatus, string>;
+
+export function statusLabel({ status, ownerCompleted, paid, covered }: {
+  covered?:boolean; status: TicketStatus; ownerCompleted: boolean; paid: boolean;
+}) {
+  if (covered) {
+    if (status==="APROVADO_AGENDAMENTO") return "Garantia · Agendamento";
+    if (status==="EM_EXECUCAO") return "Em execução · Garantia";
+    if (status==="CONCLUIDO_VALIDACAO") return "Garantia · Aguardando validação";
+    if (status==="FINALIZADO") return "Finalizado · em garantia";
+  }
+  if (status !== "FINALIZADO") return statuses[status];
+  if (ownerCompleted) return "Finalizado · pelo proprietário";
+  return paid ? "Finalizado · pago" : statuses[status];
+}
 
 export const categories = {
   HIDRAULICA: "Hidráulica", ELETRICA: "Elétrica", PINTURA: "Pintura",

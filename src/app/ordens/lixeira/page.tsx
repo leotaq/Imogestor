@@ -1,3 +1,4 @@
+import { PropertyCode } from "@/components/property-code";
 import Link from "next/link";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { z } from "zod";
@@ -29,7 +30,7 @@ export default async function TrashPage({ searchParams }: { searchParams: Promis
   const href = (n: number) => "/ordens/lixeira?" + new URLSearchParams({ q, page: String(n) });
   return <OperationShell user={user} section="lista">
     <Link href="/ordens" className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"><ArrowLeft className="size-4" />Ordens de serviço</Link>
-    <h1 className="mt-5 text-3xl font-semibold tracking-tight">Lixeira de ordens</h1>
+    <h1 className="mt-5 text-2xl font-semibold tracking-tight sm:text-3xl">Lixeira de ordens</h1>
     <p className="mt-2 text-sm text-muted-foreground">Restaure a ordem na etapa em que estava, com os anexos, orçamentos e pagamentos registrados.</p>
     <form action="/ordens/lixeira" className="my-5 flex flex-wrap gap-2">
       <Input type="search" name="q" aria-label="Buscar na lixeira" placeholder="Protocolo ou descrição" maxLength={120} className="min-w-44 flex-1" defaultValue={q} />
@@ -40,8 +41,8 @@ export default async function TrashPage({ searchParams }: { searchParams: Promis
       {!orders.length && <p className="grid justify-items-center gap-3 p-10 text-sm text-muted-foreground"><Trash2 />{q || page > 1 ? "Nenhuma ordem encontrada." : "A lixeira está vazia."}</p>}
       {orders.map(order => <article key={order.id} className="grid items-center gap-4 p-4 sm:grid-cols-[1fr_auto] sm:p-5">
         <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{order.protocol}</h2><StatusBadge status={order.status} /></div>
-          <p className="text-sm font-medium wrap-anywhere">{categories[order.category]} · {order.property.code} · {order.property.title}</p>
+          <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{order.protocol}</h2><StatusBadge covered={order.covered} status={order.status} ownerCompleted={order.ownerCompleted} paid={order.paid} /></div>
+          <p className="text-sm font-medium wrap-anywhere">{categories[order.category]} · <PropertyCode code={order.property.code}/> · {order.property.title}</p>
           <p className="line-clamp-2 text-sm wrap-anywhere">{order.description}</p>
           <p className="text-xs text-muted-foreground">Excluída em {dateTime.format(order.deletedAt!)}</p>
           {order.status === "AGUARDANDO_APROVACAO" && <p className="text-sm font-medium">Após restaurar, gere um novo link de aprovação.</p>}

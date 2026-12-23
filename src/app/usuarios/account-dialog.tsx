@@ -5,7 +5,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { minPasswordLength, maxPasswordLength } from "@/lib/credentials";
-import { roleDescriptions, roleLabels, roles } from "@/lib/roles";
+import { accountRoles, roleDescriptions, roleLabels, roles } from "@/lib/roles";
 import { manageUser } from "./actions";
 
 export type Account = {
@@ -15,6 +15,7 @@ export type Account = {
   email: string | null;
   phone: string | null;
   role: Role;
+  roles: Role[];
   active: boolean;
   linked: boolean;
   blocked: boolean;
@@ -23,8 +24,7 @@ export type Account = {
   version: number;
 };
 
-export type Person = { id: string; name: string; role: string; active: boolean };
-export type Panel = { intent: "create"; role: Role; personId?: string }
+export type Panel = { intent: "create"; role: Role }
   | { intent: "edit" | "delete" | "activate" | "deactivate"; account: Account };
 
 const labels = {
@@ -37,39 +37,44 @@ const labels = {
 const field = "grid min-w-0 gap-1.5 text-sm font-medium";
 const select = "h-9 min-w-0 rounded-md border border-input bg-card px-2 text-sm shadow-xs focus-visible:outline-ring";
 
-function AccountFields({ account, initialRole, initialPerson, people }: {
+function AccountFields({ account, initialRole }: {
   account?: Account;
   initialRole: Role;
-  initialPerson?: string;
-  people: Person[];
 }) {
   const [role, setRole] = useState(initialRole);
-  const [personId, setPersonId] = useState(initialPerson ?? "");
-  const provider = role === "PRESTADOR";
-  const legacyEmail = provider && account?.role === "PRESTADOR" && Boolean(account.email);
+  const [selected, setSelected] = useState<Role[]>(account ? accountRoles(account.role, account.roles) : [initialRole]);
+  const provider = selected.includes("PRESTADOR");
+  const legacyEmail = provider && Boolean(account?.email);
   return <div className="grid gap-4">
     <label className={field}>Perfil
       {account?.self ? <>
         <Input readOnly value={roleLabels[role]} />
         <input type="hidden" name="role" value={role} />
-      </> : <select name="role" className={select} value={role} onChange={(event) => setRole(event.target.value as Role)}>
+      </> : <select name="role" className={select} value={role} onChange={(event) => {
+        const next = event.target.value as Role;
+        setRole(next);
+        setSelected(current => accountRoles(next, current));
+      }}>
         {roles.map((value) =>
           <option key={value} value={value}>{roleLabels[value]}</option>)}
       </select>}
       <span className="text-xs font-normal text-muted-foreground">{roleDescriptions[role]}</span>
     </label>
-    {!account && !provider && people.length > 0 && <label className={field}>Pessoa da equipe (opcional)
-      <select className={select} name="personId" value={personId} onChange={(event) => setPersonId(event.target.value)}>
-        <option value="">Cadastrar pelo nome</option>
-        {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-      </select>
-    </label>}
-    {(!personId || provider) && <label className={field}>Nome completo
-      {account?.linked ? <>
-        <Input readOnly value={account.name} />
-        <span className="text-xs font-normal text-muted-foreground">O nome é atualizado pelo cadastro da imobiliária.</span>
-      </> : <Input name="name" defaultValue={account?.name} required minLength={3} maxLength={120} />}
-    </label>}
+    <fieldset className="grid gap-2 rounded-lg border p-3">
+      <legend className="px-1 text-sm font-semibold">Cargos da conta</legend>
+      <p className="text-xs text-muted-foreground">O perfil acima é a função inicial. Marque também os outros cargos necessários.</p>
+      {roles.map(value => <label key={value} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="roles" value={value} checked={selected.includes(value)}
+          disabled={account?.self || value === role}
+          onChange={event => setSelected(current => event.target.checked
+            ? accountRoles(role, [...current, value]) : current.filter(item => item !== value))} />
+        {(account?.self && selected.includes(value) || value === role) && <input type="hidden" name="roles" value={value} />}
+        {roleLabels[value]}
+      </label>)}
+    </fieldset>
+    <label className={field}>Nome completo
+      <Input name="name" defaultValue={account?.name} required minLength={3} maxLength={120} />
+    </label>
     <fieldset className="grid min-w-0 gap-3">
       <legend className="mb-1 text-sm font-semibold">Acesso ao painel</legend>
       <p className="text-xs text-muted-foreground">{provider
@@ -88,7 +93,7 @@ function AccountFields({ account, initialRole, initialPerson, people }: {
         <Input name="phone" type="tel" autoComplete="off" defaultValue={account?.phone ?? ""} maxLength={40}
           required={provider} placeholder="(51) 99999-9999" />
         {provider && account && account.role !== "PRESTADOR" && <span className="text-xs font-normal text-muted-foreground">
-          Ao salvar, o WhatsApp substituirá o e-mail de acesso.
+          O WhatsApp é necessário para os convites de cotação.
         </span>}
       </label>
     </fieldset>
@@ -103,9 +108,8 @@ function AccountFields({ account, initialRole, initialPerson, people }: {
   </div>;
 }
 
-export function AccountDialog({ panel, people, close }: {
+export function AccountDialog({ panel, close }: {
   panel: Panel;
-  people: Person[];
   close: (message?: string) => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -152,8 +156,8 @@ export function AccountDialog({ panel, people, close }: {
             <input type="hidden" name="id" value={account.id} />
             <input type="hidden" name="version" value={account.version} />
           </>}
-          {(intent === "edit" || intent === "create") && <AccountFields account={account} initialPerson={panel.intent === "create" ? panel.personId : undefined}
-            initialRole={panel.intent === "create" ? panel.role : panel.account.role} people={people} />}
+          {(intent === "edit" || intent === "create") && <AccountFields account={account}
+            initialRole={panel.intent === "create" ? panel.role : panel.account.role} />}
           {intent === "delete" && account?.linked && <p className="text-sm">O cadastro na equipe da imobiliária será mantido.</p>}
           {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap justify-end gap-2 border-t pt-4">

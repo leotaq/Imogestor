@@ -20,7 +20,7 @@ function replaceModule(path, exports) {
 }
 replaceModule("next/cache", { revalidatePath() {} });
 replaceModule("next/headers", { headers: async () => new Headers({ "x-forwarded-for": "192.0.2.15" }) });
-replaceModule("next/navigation", { redirect(path) { throw new Error("redirect " + path); } });
+replaceModule("next/navigation", { useRouter: () => ({}), usePathname: () => "/ordens/lixeira", redirect(path) { throw new Error("redirect " + path); } });
 replaceModule("../src/lib/access.ts", {
   async requireUser(roles) {
     assert.ok(actor && (!roles || roles.includes(actor.role)), "Perfil bloqueado");
@@ -123,6 +123,54 @@ async function flow(tx) {
   const publish = async () => new URL((await run(manager, publishQuotes, { recipient: tag, quotes: quote.id })).link).pathname.split("/").pop();
   const token = await publish();
   assert.equal((await getApproval(token)).quotes.length, 1);
+  const { noticeFeed } = require("../src/lib/notices.ts");
+  const { messageAction } = require("../src/app/ordens/whatsapp.ts");
+  actor = admin;
+  const pending = (await noticeFeed(actor, id)).notices.find(n => n.template === "approval");
+  const messageFields = {
+    id, key: pending.key, model: "approval", version: (await read()).updatedAt.toISOString(),
+    recipient: tag, phone: "+12025550113", text: "Avalie o orçamento", op: "prepare",
+    link: "https://example.invalid/aprovar/" + token,
+  };
+  assert.ok((await messageAction({ ...messageFields, link: messageFields.link.replace("example.invalid","other.invalid") })).error);
+  const participants=[tag,"Outro contato"].map(name=>({id:crypto.randomUUID(),name,phone:messageFields.phone,label:"Outro"}));
+  await tx.internalOrder.create({data:{ticketId:id,participants}});
+  const sharedFields={...messageFields,key:"manual",model:"custom",link:""};
+  assert.match((await messageAction(sharedFields)).error,/identidade/);
+  assert.match((await messageAction({...sharedFields,verified:true,recipient:"Pessoa desconhecida"})).error,/identidade/);
+  const checked=await messageAction({...sharedFields,verified:true});
+  assert.ok(checked.attempt,checked.error);
+  assert.ok((await messageAction({...sharedFields,op:"release",attempt:checked.attempt})).success);
+  await tx.internalOrder.delete({where:{ticketId:id}});
+  const ready = await messageAction(messageFields);
+  assert.ok(ready.attempt, ready.error);
+  assert.ok(ready.text.endsWith(messageFields.link));
+  assert.ok((await noticeFeed(actor, id)).notices.some(n => n.key === pending.key));
+  const confirm = { ...messageFields, op: "sent", attempt: ready.attempt };
+  const reservation = async () => (await noticeFeed(actor,id)).notices.find(n=>n.key===pending.key);
+  assert.match((await reservation()).preparation,/por você até/);
+  actor=await account("GESTOR_PATRIMONIAL");
+  assert.equal((await reservation()).busy,true);
+  assert.match((await reservation()).preparation,/Em preparo por .+ até/);
+  assert.ok((await messageAction(messageFields)).error);
+  assert.ok((await messageAction({...confirm,op:"release"})).error);
+  actor=admin;
+  const scope=require("../src/lib/messages.ts").taskScope(pending.key);
+  const {config}=await tx.noticeSettings.findUniqueOrThrow({where:{scope}});
+  await tx.noticeSettings.update({where:{scope},data:{config:{...config,expires:Date.now()-1}}});
+  assert.equal((await reservation()).preparation,undefined);
+  assert.match((await messageAction(confirm)).error,/expirou/);
+  const retry=await messageAction(messageFields);
+  assert.ok(retry.attempt);
+  assert.ok((await messageAction(confirm)).error);
+  confirm.attempt=retry.attempt;
+  assert.ok((await messageAction(confirm)).success);
+  assert.ok((await messageAction(confirm)).error);
+  assert.ok(!(await noticeFeed(actor, id)).notices.some(n => n.key === pending.key));
+  const history = await tx.ticketLog.findMany({ where: { ticketId: id, action: { startsWith: "WhatsApp" } } });
+  assert.equal(history.length, 1);
+  assert.ok(history[0].isInternal && !history[0].details.includes(token) && !history[0].details.includes(messageFields.phone));
+  console.log("OK aprovação pelo WhatsApp, confirmação única e privacidade do histórico");
   assert.equal(await getTicket(other, id), null);
   console.log("OK convites, privacidade de propostas e seleção pela gestora");
 

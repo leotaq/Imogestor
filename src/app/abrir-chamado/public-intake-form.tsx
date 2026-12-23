@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { TicketProtocol } from "@/components/ticket-protocol";
 import { Input } from "@/components/ui/input";
 import { categories, requesterTypes, urgencies } from "@/lib/tickets";
 import { MediaField } from "@/components/media-field";
@@ -17,7 +18,7 @@ export function PublicIntakeForm() {
   const [uploadError, setUploadError] = useState(false);
   if (state.protocol) return <section className="rounded-xl border bg-card p-5" aria-live="polite">
     <h2 className="text-xl font-semibold">Chamado recebido</h2>
-    <p className="mt-2">Protocolo <strong className="text-primary">{state.protocol}</strong></p>
+    <TicketProtocol protocol={state.protocol} />
     <p className="mt-2 text-sm text-muted-foreground">Guarde este número para falar com a imobiliária. Para acompanhar os chamados em aberto, use o telefone e o CPF informados.</p>
   </section>;
   return (
@@ -32,7 +33,7 @@ export function PublicIntakeForm() {
       startTransition(() => action(data));
     }} className="space-y-4 rounded-xl border bg-card p-4 sm:p-6">
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className={field}>Código do imóvel<Input className="h-10 text-base" name="code" maxLength={80} required /></label>
+        <label className={field}>COD do imóvel<Input className="h-10 text-base" name="code" maxLength={80} required /></label>
         <label className={field}>CPF<Input className="h-10 text-base" name="cpf" inputMode="numeric" placeholder="000.000.000-00" maxLength={20} required /></label>
         <label className={field}>Nome completo<Input className="h-10 text-base" name="name" autoComplete="name" minLength={3} maxLength={120} required /></label>
         <label className={field}>Telefone com DDD<Input className="h-10 text-base" name="phone" type="tel" autoComplete="tel" maxLength={24} required /></label>

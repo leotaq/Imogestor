@@ -57,3 +57,47 @@
   main :is(section, fieldset, form, label, select, article) { min-width: 0; }
   main :is(p, h1, h2, h3, dd) { overflow-wrap: anywhere; }
 }
+
+@layer base {
+  body { font-variant-numeric: tabular-nums; }
+  main { overflow-wrap: anywhere; }
+  main :where(form, fieldset, label, select, textarea, input, article, section) { min-width: 0; }
+  :where(button:enabled, summary, select:enabled) { cursor: pointer; }
+  :where(button:disabled, select:disabled) { cursor: not-allowed; }
+  :where(a, button, input, summary, select, textarea):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  :where(input[type=checkbox],input[type=radio]) { accent-color: var(--primary); }
+  :where(textarea) { resize: vertical; }
+  :where(main) :where(h1,h2,h3) { text-wrap: pretty; }
+  :where(main) :where(time, table) { font-variant-numeric: tabular-nums; }
+  :where(main) :where([role=alert]:not(:empty)) {
+    border-inline-start: 3px solid currentColor;
+    padding-inline-start: .75rem;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :where(a,button,summary,input,select,textarea) {
+      transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s;
+    }
+  }
+}
+
+main :where(.rounded-xl,.rounded-2xl).border.bg-card {
+  box-shadow: 0 1px 2px #173f2c08, 0 3px 9px #173f2c04;
+}
+main :where(h1) { letter-spacing: -.025em; }
+main :is(input,select,textarea):not(:disabled):not([readonly]):hover { border-color: #8ba497; }
+main :is(input,select,textarea):focus-visible { outline-offset: 1px; }
+main :where(table) th { font-weight: 600; }
+main :where(table) td { vertical-align: middle; }
+main :where(table) tbody tr:focus-within { background: var(--secondary); }
+main :where([id]):target { scroll-margin-top: 1.5rem; }
+@media (max-width: 639px) {
+  main :is(button,a)[data-slot=button] { min-height: 44px; max-width: 100%; white-space: normal; height: auto; }
+  main :where(input,select,textarea) { max-width: 100%; }
+  main :where(nav) a { touch-action: manipulation; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; scroll-behavior: auto !important; }
+}

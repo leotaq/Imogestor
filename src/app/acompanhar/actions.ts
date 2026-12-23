@@ -9,7 +9,13 @@ const day = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "Am
 
 export async function trackTickets(form: FormData) {
   const input = trackingIdentity.safeParse({ phone: form.get("phone"), cpf: form.get("cpf") });
-  if (!input.success) return { error: "Confira o telefone com DDD e os 11 dígitos do CPF." };
+  if (!input.success) {
+    const fields = new Set(input.error.issues.map(issue => issue.path[0]));
+    return { fieldErrors: {
+      phone: fields.has("phone") ? "Informe um telefone válido com DDD." : undefined,
+      cpf: fields.has("cpf") ? "Confira os 11 dígitos do CPF informado." : undefined,
+    } };
+  }
   try {
     if (!await allowTracking(await clientIp(), input.data.phone)) {
       return { error: "Limite de consultas atingido. Tente novamente em 15 minutos." };

@@ -22,7 +22,7 @@ test("cadastro e login normalizam as três identificações da mesma forma", asy
     assert.equal(result.intent, "edit");
     const { identifier } = loginSchema.parse({ identifier: input, password: "test" });
     assert.deepEqual(loginKey(identifier), { [field]: expected });
-    assert.deepEqual(result.account, { name: "", role: "GESTOR", email: null, username: null, phone: null, [field]: expected });
+    assert.deepEqual(result.account, { name: "", role: "GESTOR", roles: ["GESTOR"], email: null, username: null, phone: null, [field]: expected });
   }
 });
 

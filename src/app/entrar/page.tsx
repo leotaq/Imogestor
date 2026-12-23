@@ -19,11 +19,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Brand />
         <div className="hidden lg:block">
           <div className="mb-7 h-px w-11 bg-[#a9d9bd]" />
-          <p className="max-w-md text-5xl leading-[1.08] font-semibold tracking-tight">Gestão de manutenção imobiliária</p>
+          <p className="max-w-md text-5xl leading-[1.08] font-semibold tracking-tight">Manutenções e vistorias</p>
+          <p className="mt-5 max-w-sm text-base leading-7 text-emerald-50">Acompanhe os chamados, a agenda de visitas e o histórico dos imóveis.</p>
         </div>
       </section>
       <section aria-labelledby="entrar-titulo" className="w-full self-start rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-9 lg:self-center">
-        <h1 id="entrar-titulo" className="text-3xl font-semibold tracking-tight">Entrar na sua conta</h1>
+        <h1 id="entrar-titulo" className="text-2xl font-semibold tracking-tight sm:text-3xl">Entrar na sua conta</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {invitation ? "Entre com a conta convidada para abrir a ordem e consultar a cotação." : "Use seu nome de usuário, e-mail ou telefone com DDD e sua senha."}
         </p>

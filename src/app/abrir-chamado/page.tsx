@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Abrir chamado", robots: { index: fal
 export default function OpenPublicTicket() {
   return <PublicShell>
     <header className="mb-5">
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Abrir chamado de manutenção</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Use o código do imóvel informado pela imobiliária. A equipe vai conferir os dados e entrar em contato.</p>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Abrir chamado de manutenção</h1>
+      <p className="mt-2 text-sm text-muted-foreground">Use o COD do imóvel informado pela imobiliária. A equipe vai conferir os dados e entrar em contato.</p>
     </header>
     <Link href="/acompanhar" className="mb-5 inline-block text-sm font-medium text-primary underline">Acompanhar chamados sem login</Link>
     <PublicIntakeForm />

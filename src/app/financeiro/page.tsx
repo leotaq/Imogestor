@@ -1,7 +1,8 @@
+import { Wallet, Clock3, CircleCheck, Wrench } from "lucide-react";
 import Link from "next/link";
 import { OperationShell } from "@/components/operation-shell";
 import { requireUser } from "@/lib/access";
-import { managementRoles } from "@/lib/roles";
+import { documentReviewRoles, managementRoles } from "@/lib/roles";
 import { getDatabase } from "@/lib/db";
 import { FinancialFiles } from "@/components/financial-files";
 import { received, submitted, fileSelection, documentLog, paymentGroup } from "@/lib/finance";
@@ -39,15 +40,16 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
   const selected = group === "conferir" ? review : group === "documentos" ? docs : rows.filter(row => group === "todos" || row.stage === group);
   const nameOf = await getAccountNames(selected.map(row => row.provider));
   return <OperationShell user={user} section="financeiro">
-    <h1 className="text-3xl font-semibold tracking-tight">Financeiro</h1>
+    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Financeiro</h1>
     <p className="mt-2 text-sm text-muted-foreground">Orçamentos aprovados de todo o período, exceto ordens canceladas. O inquilino ou prestador confirma o pagamento na ordem.</p>
     <nav aria-label="Situação financeira" className="my-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {Object.entries(labels).map(([key, label]) => {
+        const Icon = ({todos:Wallet,previstos:Wrench,pendentes:Clock3,pagos:CircleCheck})[key as keyof typeof labels];
         const matches = rows.filter(row => key === "todos" || row.stage === key);
         const cents = matches.reduce((n, row) => n + row.totalCost.times(100).toNumber(), 0);
         return <Link key={key} href={"/financeiro?grupo=" + key} aria-current={group === key ? "page" : undefined}
-          className="rounded-xl border bg-card p-4 text-sm aria-[current]:border-primary aria-[current]:ring-1 aria-[current]:ring-primary">
-          {label} · {matches.length}<strong className="mt-2 block text-xl text-primary">{currency.format(cents / 100)}</strong>
+          className="rounded-xl border bg-card p-4 text-sm hover:border-primary aria-[current]:border-primary aria-[current]:ring-1 aria-[current]:ring-primary">
+          <span className="flex items-center gap-2 text-muted-foreground"><Icon className="size-4 shrink-0 text-primary" aria-hidden/>{label}<span className="ml-auto rounded-full bg-secondary px-2 text-xs font-semibold text-primary">{matches.length}</span></span><strong className="mt-2 block text-xl text-primary">{currency.format(cents / 100)}</strong>
         </Link>;
       })}
     </nav>
@@ -59,14 +61,14 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
     <ul className="space-y-3">
       {selected.map(({ id, ticket, stage, provider, totalCost, needed, done, log }) => <li id={"ordem-" + ticket.id} key={id} className="scroll-mt-4 rounded-xl border bg-card p-4 text-sm target:border-primary">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href={"/ordens/" + ticket.id} className="font-semibold text-primary underline">{ticket.protocol} · {nameOf(provider).name}</Link>
-          <strong>{currency.format(totalCost.toNumber())}</strong>
+          <Link href={"/ordens/" + ticket.id} className="font-semibold text-primary hover:underline">{ticket.protocol} · {nameOf(provider).name}</Link>
+          <strong className="text-base">{currency.format(totalCost.toNumber())}</strong>
         </div>
         <p className="my-2 text-muted-foreground">{ticket.paymentPaidAt ? "Pago em " + dateTime.format(ticket.paymentPaidAt) : stage === "pendentes" ? labels.pendentes : labels.previstos} · {ticket.paymentPayer ? "Pagamento pelo " + responsibilities[ticket.paymentPayer].toLowerCase() : "Pagador a definir"}</p>
         {needed && <div className="mb-3 rounded-lg bg-secondary/60 p-3"><FinancialFiles files={ticket.documents} action={log?.action} /></div>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
           <span className="break-all">{done ? "Recebido · " + log.details : ticket.paymentDocument ? paymentDocuments[ticket.paymentDocument] : "Documento a definir"}</span>
-          {needed && <DocumentForm key={log?.id ?? "novo"} version={log?.id ?? ""} id={ticket.id} done={done} />}
+          {needed && documentReviewRoles.includes(user.role) && <DocumentForm key={log?.id ?? "novo"} version={log?.id ?? ""} id={ticket.id} done={done} />}
         </div>
       </li>)}
     </ul>

@@ -1,0 +1,12 @@
+.env*
+**/.env*
+.backups
+backups
+tests
+docs
+supabase
+**/*.pgp
+**/*.asc
+**/*.dump
+**/*.sqlite*
+.data

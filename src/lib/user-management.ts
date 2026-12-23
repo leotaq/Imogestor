@@ -4,11 +4,13 @@ import type { Role } from "@/generated/prisma/enums";
 import { emailSchema, maxPasswordLength, minPasswordLength, newPasswordSchema, usernameSchema, whatsappPhoneSchema } from "@/lib/credentials";
 import { getNovabasePerson } from "@/lib/novabase-catalog";
 import { hashPassword } from "@/lib/password";
-import { roles } from "@/lib/roles";
+import { accountRoles, roles } from "@/lib/roles";
 
 export const userLinks = {
   ownedProperties: true, rentedProperties: true, requestedTickets: true, assignedTickets: true,
   quotes: true, quoteInvites: true, media: true, logs: true, documents: true,
+  requestedInspections: true, assignedInspections: true, inspectionReports: true, inspectionPhotos: true,
+  inspectionEvents: true, inspectionNotices: true, sentInspectionNotices: true,
 } as const;
 
 export function hasHistory(counts: Record<keyof typeof userLinks, number>) {
@@ -43,7 +45,11 @@ export async function parseUserChange(form: FormData) {
   const data = result.data;
   if (data.intent !== "edit" && data.intent !== "create") return data;
 
-  const provider = data.role === "PRESTADOR";
+  const selected = form.getAll("roles");
+  const parsedRoles = z.array(z.enum(roles)).max(roles.length).safeParse(selected);
+  if (!parsedRoles.success) throw new AccountError("Confira os cargos selecionados.");
+  const assigned = accountRoles(data.role, parsedRoles.data);
+  const provider = assigned.includes("PRESTADOR");
   const email = data.email ? emailSchema.safeParse(data.email) : null;
   const phone = data.phone ? whatsappPhoneSchema.safeParse(data.phone) : null;
   const username = data.username ? usernameSchema.safeParse(data.username) : null;
@@ -56,7 +62,7 @@ export async function parseUserChange(form: FormData) {
   }
 
   const account = {
-    name: data.name, username: username?.data ?? null, role: data.role, phone: phone?.data ?? null, email: email?.data ?? null,
+    name: data.name, username: username?.data ?? null, role: data.role, roles: assigned, phone: phone?.data ?? null, email: email?.data ?? null,
   };
   if (data.intent === "create") {
     return { intent: data.intent, account, personId: data.personId || null, passwordHash: await hashPassword(data.password) };
@@ -77,12 +83,12 @@ export async function applyUserChange(tx: Prisma.TransactionClient, actor: Actor
   // A ordem dos bloqueios evita impasses entre dois administradores. O bloqueio
   // também impede a criação de um vínculo entre a contagem e a exclusão.
   const targetId = change.intent === "create" ? actor.id : change.id;
-  const rows = await tx.$queryRaw<{ id: string; role: Role; active: boolean; sourcePersonId: string | null }[]>`
-    SELECT id, role::text AS role, active, "sourcePersonId" FROM novo_gestor."User"
+  const rows = await tx.$queryRaw<{ id: string; role: Role; roles: Role[]; active: boolean; sourcePersonId: string | null }[]>`
+    SELECT id, role::text AS role, roles::text[] AS roles, active, "sourcePersonId" FROM novo_gestor."User"
     WHERE id IN (${actor.id}, ${targetId}) ORDER BY id FOR UPDATE
   `;
   const current = rows.find((row) => row.id === actor.id);
-  if (!current?.active || current.role !== "ADMIN" || actor.role !== "ADMIN"
+  if (!current?.active || !accountRoles(current.role, current.roles).includes("ADMIN") || actor.role !== "ADMIN"
     || (current.sourcePersonId && !(await getNovabasePerson(current.sourcePersonId, tx))?.active)) {
     throw new AccountError("Seu acesso à gestão mudou. Entre novamente.");
   }
@@ -99,7 +105,7 @@ export async function applyUserChange(tx: Prisma.TransactionClient, actor: Actor
 
   const target = await tx.user.findUnique({
     where: { id: targetId },
-    select: { role: true, active: true, username: true, email: true, phone: true, sourcePersonId: true, sessionVersion: true,
+    select: { role: true, roles: true, active: true, username: true, email: true, phone: true, sourcePersonId: true, sessionVersion: true,
       _count: { select: userLinks } },
   });
   if (!target || target.sessionVersion !== change.version) {
@@ -107,7 +113,9 @@ export async function applyUserChange(tx: Prisma.TransactionClient, actor: Actor
   }
   const self = actor.id === targetId;
   // A sessão administrativa ativa nunca pode remover ou rebaixar a si mesma.
-  if (self && (change.intent !== "edit" || change.account.role !== target.role)) {
+  const sameRoles = change.intent === "edit" && change.account.role === target.role &&
+    [...accountRoles(target.role, target.roles)].sort().join(",") === [...change.account.roles].sort().join(",");
+  if (self && (change.intent !== "edit" || !sameRoles)) {
     throw new AccountError("Você não pode excluir, desativar ou trocar o perfil da própria conta.");
   }
 
@@ -119,13 +127,14 @@ export async function applyUserChange(tx: Prisma.TransactionClient, actor: Actor
   }
   if (change.intent === "edit") {
     const { account, passwordHash } = change;
-    const changedLogin = passwordHash || target.role !== account.role || target.email !== account.email
+    const changedLogin = passwordHash || target.role !== account.role ||
+      [...accountRoles(target.role, target.roles)].sort().join(",") !== [...account.roles].sort().join(",") || target.email !== account.email
       || target.username !== account.username || target.phone !== account.phone;
     await tx.user.update({
       where, select: { id: true },
       data: {
         name: target.sourcePersonId ? undefined : checkName(account.name),
-        role: account.role, username: account.username, email: account.email, phone: account.phone, passwordHash,
+        role: account.role, roles: account.roles, username: account.username, email: account.email, phone: account.phone, passwordHash,
         sessionVersion: changedLogin ? { increment: 1 } : undefined,
       },
     });

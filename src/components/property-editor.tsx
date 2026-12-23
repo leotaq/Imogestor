@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { MapPin, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { NovabaseProperty } from "@/lib/novabase-catalog";
 import { propertyCities } from "@/lib/property-validation";
@@ -34,7 +35,7 @@ export function PropertyEditor({ initial, onSaved, onCancel }: {
   return <form action={submit} className="space-y-4 rounded-lg border bg-background p-4">
     {initial && <input type="hidden" name="id" value={initial.id} />}
     <div className="grid gap-3 sm:grid-cols-2">
-      {field("code", "Código SAMI", initial?.code ?? "", true, 80)}
+      {field("code", "COD do imóvel", initial?.code ?? "", true, 80)}
       {field("street", "Logradouro", initial?.street ?? "", true, 120)}
       {field("number", "Número", initial?.number ?? "", false, 30)}
       {field("complement", "Complemento", initial?.complement ?? "", false, 100)}
@@ -60,13 +61,14 @@ export function PropertyEditor({ initial, onSaved, onCancel }: {
 export function PropertyFormSection({ initial }: { initial: NovabaseProperty }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  return <section className="mb-5 rounded-xl border bg-card p-4">
+  return <section className="mb-5 rounded-xl border bg-card p-5 shadow-sm">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 className="text-lg font-semibold">Cadastro compartilhado</h2>
-        <p className="mt-1 text-sm text-muted-foreground">As alterações neste imóvel aparecem nos dois projetos.</p>
+        <h2 className="flex items-center gap-2 font-semibold"><MapPin aria-hidden className="size-5 text-primary"/>Cadastro compartilhado</h2>
+        {(initial.neighborhood || initial.complement) && <p className="mt-1 text-sm">{[initial.neighborhood,initial.complement].filter(Boolean).join(" · ")}</p>}
+        <p className="mt-1 text-xs text-muted-foreground">As alterações neste imóvel aparecem nos dois projetos.</p>
       </div>
-      <Button type="button" variant="outline" onClick={() => setOpen(!open)}>{open ? "Fechar edição" : "Editar imóvel"}</Button>
+      <Button type="button" variant="outline" aria-expanded={open} onClick={() => setOpen(!open)}><Pencil aria-hidden/>{open ? "Fechar edição" : "Editar imóvel"}</Button>
     </div>
     {open && <div className="mt-4"><PropertyEditor initial={initial} onSaved={() => router.refresh()} /></div>}
   </section>;

@@ -1,5 +1,6 @@
 "use server";
 
+import { checkRepair } from "@/lib/owner-repair";
 import { approvalWhere } from "@/lib/approval";
 import { getDatabase } from "@/lib/db";
 import { clientIp } from "@/lib/public-request";
@@ -37,6 +38,7 @@ export async function decideQuote(_: DecisionFeedback, form: FormData): Promise<
       });
       if (!ticket) throw new OperationError("Este link está indisponível ou expirou.");
 
+      await checkRepair(tx, ticket.id, true);
       const selected = await tx.quote.findFirst({
         where: { id: quote, ticketId: ticket.id, status: "ENVIADO_PROPRIETARIO" },
         select: { id: true, providerId: true, totalCost: true },

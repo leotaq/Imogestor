@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Novo Gestor", template: "%s | Novo Gestor" },
-  description: "Gestão de manutenção imobiliária.",
+  description: "Gestão de imóveis, manutenções e vistorias.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

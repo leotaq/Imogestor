@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Acompanhar chamados", robots: { inde
 export default function TrackingPage() {
   return <PublicShell>
     <div className="mx-auto max-w-xl">
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Acompanhar chamados</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Acompanhar chamados</h1>
       <p className="mt-2 mb-5 text-sm text-muted-foreground">Consulte todos os chamados em aberto com o telefone e o CPF informados na abertura. Você não precisa de conta nem de protocolo.</p>
       <TrackingForm />
       <nav className="mt-6 flex flex-wrap justify-between gap-4 text-sm font-medium text-primary">

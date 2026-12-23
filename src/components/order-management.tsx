@@ -1,5 +1,7 @@
 "use client";
 
+import { PropertyCode } from "@/components/property-code";
+import { propertyCodeLabel } from "@/lib/property-code";
 import { useState, useTransition } from "react";
 import { Dialog } from "radix-ui";
 import { Pencil, Trash2 } from "lucide-react";
@@ -10,7 +12,7 @@ import { ContactSearch } from "@/components/contact-search";
 import { categories, requesterTypes, urgencies } from "@/lib/tickets";
 
 type Order = {
-  id: string; version: string; protocol: string; description: string;
+  internal?:boolean; id: string; version: string; protocol: string; description: string;
   category: keyof typeof categories; urgency: keyof typeof urgencies;
   property: string; name: string; phone: string; kind: keyof typeof requesterTypes | null;
 };
@@ -36,9 +38,9 @@ function EditFields({ order }: { order: Order }) {
     <p className="text-xs text-muted-foreground">Mudar a urgência recalcula o prazo a partir da abertura.</p>
     <label className={field}>Descrição<textarea name="description" className={control} rows={5} minLength={15} maxLength={4000} required defaultValue={order.description} /></label>
     <details className="rounded-lg border p-3 text-sm">
-      <summary className="cursor-pointer font-medium">Trocar imóvel · {order.property}</summary>
+      <summary className="cursor-pointer font-medium">Trocar imóvel · <PropertyCode code={order.property}/></summary>
       <div className="my-3 flex gap-2">
-        <Input type="search" aria-label="Buscar imóvel" placeholder="Código ou endereço" maxLength={120}
+        <Input type="search" aria-label="Buscar imóvel" placeholder="COD ou endereço" maxLength={120}
           value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} />
         <Button type="button" variant="outline" disabled={searching} onClick={() => search(async () => {
           try {
@@ -51,12 +53,12 @@ function EditFields({ order }: { order: Order }) {
       {message && <p role="status">{message}</p>}
       {options.length > 0 && <select aria-label="Novo imóvel" className={control + " w-full"} name="propertyId" defaultValue="">
         <option value="">Manter imóvel atual</option>
-        {options.map(p => <option key={p.id} value={p.id}>{p.code} · {p.address}</option>)}
+        {options.map(p => <option key={p.id} value={p.id}>{propertyCodeLabel(p.code)} · {p.address}</option>)}
       </select>}
     </details>
-    <label className="flex gap-2 text-sm font-medium"><input type="checkbox" name="replaceContact" checked={replace} onChange={e => setReplace(e.target.checked)} />
+    {!order.internal && <label className="flex gap-2 text-sm font-medium"><input type="checkbox" name="replaceContact" checked={replace} onChange={e => setReplace(e.target.checked)} />
       Alterar contato {order.name && "· " + order.name}
-    </label>
+    </label>}
     {replace && <div className="grid gap-3 rounded-lg border p-3">
       <ContactSearch select={({ name, kind, phone }) => setPerson({ name, kind, phone })} />
       <label className={field}>Vínculo<select className={control} name="kind" value={person.kind} onChange={e => setPerson({ ...person, kind: e.target.value as typeof person.kind })}>

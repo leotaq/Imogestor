@@ -4,8 +4,9 @@ import { loginKey, loginSchema } from "@/lib/credentials";
 import { getDatabase } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
 import { getNovabasePerson } from "@/lib/novabase-catalog";
+import { accountRoles, resolveActiveRole } from "@/lib/roles";
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   pages: { signIn: "/entrar", error: "/entrar" },
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   providers: [
@@ -37,13 +38,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       const id = user?.id ?? token.sub;
       if (!id) return null;
 
       const account = await getDatabase().user.findUnique({
         where: { id },
-        select: { name: true, email: true, role: true, active: true, sourcePersonId: true, sessionVersion: true },
+        select: { name: true, email: true, role: true, roles: true, active: true, sourcePersonId: true, sessionVersion: true },
       });
       // Sessões anteriores à migração pertencem à versão inicial.
       const version = user?.sessionVersion ?? token.sessionVersion ?? 0;
@@ -55,7 +56,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       token.sessionVersion = version;
       token.name = person?.name ?? account.name;
       token.email = account.email;
-      token.role = account.role;
+      const available = accountRoles(account.role, account.roles);
+      const requested = trigger === "update" ? session?.user?.role : undefined;
+      const previous = user ? account.role : token.role;
+      token.role = resolveActiveRole(available, requested, previous, account.role);
+      token.roles = available;
       return token;
     },
     session({ session, token }) {
@@ -64,6 +69,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       session.user.id = token.sub;
       session.user.role = token.role;
+      session.user.roles = token.roles ?? [token.role];
       return session;
     },
   },

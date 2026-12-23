@@ -29,9 +29,9 @@ function refreshProperty(id?: string) {
 }
 
 export async function createNovabaseProperty(_: PropertyActionState, form: FormData): Promise<PropertyActionState> {
-  await requireUser(managementRoles);
+  await requireUser([...managementRoles,"GESTOR_CONTRATOS"]);
   const parsed = createPropertySchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "Confira o código SAMI, o logradouro e a cidade do imóvel." };
+  if (!parsed.success) return { error: "Confira o COD do imóvel, o logradouro e a cidade do imóvel." };
   const data = parsed.data;
   const code = data.code.trim();
   const address = propertyAddress(data);
@@ -52,7 +52,7 @@ export async function createNovabaseProperty(_: PropertyActionState, form: FormD
     refreshProperty(property.id);
     return { success: "Imóvel cadastrado no catálogo compartilhado.", property };
   } catch (error) {
-    if (duplicateCode(error)) return { error: "Já existe um imóvel com esse código SAMI no catálogo compartilhado." };
+    if (duplicateCode(error)) return { error: "Já existe um imóvel com esse COD no catálogo compartilhado." };
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2010") {
       const message = `${error.message} ${JSON.stringify(error.meta ?? {})}`;
       if (message.includes("23514")) return { error: "Selecione uma cidade válida." };
@@ -65,7 +65,7 @@ export async function createNovabaseProperty(_: PropertyActionState, form: FormD
 export async function updateNovabaseProperty(_: PropertyActionState, form: FormData): Promise<PropertyActionState> {
   await requireUser(managementRoles);
   const parsed = updatePropertySchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "Confira o código SAMI, o logradouro e a cidade do imóvel." };
+  if (!parsed.success) return { error: "Confira o COD do imóvel, o logradouro e a cidade do imóvel." };
   const { id, ...data } = parsed.data;
   const code = data.code.trim();
   const address = propertyAddress(data);
@@ -86,7 +86,7 @@ export async function updateNovabaseProperty(_: PropertyActionState, form: FormD
     refreshProperty(property.id);
     return { success: "Cadastro do imóvel atualizado no catálogo compartilhado.", property };
   } catch (error) {
-    if (duplicateCode(error)) return { error: "Já existe um imóvel com esse código SAMI no catálogo compartilhado." };
+    if (duplicateCode(error)) return { error: "Já existe um imóvel com esse COD no catálogo compartilhado." };
     if (error instanceof OperationError) return { error: error.message };
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2010") {
       const message = `${error.message} ${JSON.stringify(error.meta ?? {})}`;

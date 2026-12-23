@@ -1,5 +1,6 @@
 "use client";
 
+import { PropertyCode } from "@/components/property-code";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, GripVertical } from "lucide-react";
@@ -7,7 +8,7 @@ import type { TicketStatus } from "@/generated/prisma/enums";
 import type { TicketSummary } from "@/lib/ticket-queries";
 import { categories, shortDate, statuses, statusTones } from "@/lib/tickets";
 import { cn } from "@/lib/utils";
-import { TicketDeadline, UrgencyBadge } from "@/components/ticket-display";
+import { ManagerLabel, StatusBadge, TicketDeadline, UrgencyBadge } from "@/components/ticket-display";
 import { transitionTicket } from "@/app/ordens/actions";
 
 type BoardTicket = TicketSummary & { prerequisite: string | null; boardStatus: TicketStatus; destinations: TicketStatus[] };
@@ -68,7 +69,7 @@ export function Kanban({ columns, now }: { columns: BoardColumn[]; now: number }
                 setHover(undefined);
               }}>
               <h2 className="flex min-h-11 items-start justify-between gap-2 pb-3 text-sm font-semibold">
-                {statuses[status]} <span className={cn("rounded-md px-2 py-0.5 text-xs tabular-nums", statusTones[status])}>{total}</span>
+                {statuses[status]} <span className={cn("rounded-full px-2.5 py-1 text-xs tabular-nums", statusTones[status])}>{total}</span>
               </h2>
               <ul className="space-y-3">
                 {tickets.map((ticket) => {
@@ -80,14 +81,16 @@ export function Kanban({ columns, now }: { columns: BoardColumn[]; now: number }
                       setDraggedId(ticket.id);
                     }}
                     onDragEnd={() => { setDraggedId(undefined); setHover(undefined); }}
-                    className={cn("space-y-3 rounded-lg border bg-card p-3 shadow-xs", next && "lg:cursor-grab")}>
+                    className={cn("space-y-3 rounded-lg border bg-card p-4 shadow-sm hover:border-primary/50 focus-within:border-primary", next && "lg:cursor-grab")}>
                     <div className="flex items-start justify-between gap-2">
                       <Link href={`/ordens/${ticket.id}`} className="text-sm font-bold text-primary hover:underline">{ticket.protocol}</Link>
                       {next && <GripVertical className="mt-0.5 hidden size-4 text-muted-foreground lg:block" aria-hidden="true" />}
                     </div>
+                    {(ticket.covered || ticket.status === "FINALIZADO") && <StatusBadge covered={ticket.covered} status={ticket.status} ownerCompleted={ticket.ownerCompleted} paid={ticket.paid} />}
                     {ticket.boardStatus !== ticket.status && <p className="text-xs font-medium text-violet-800">Seu orçamento aguarda análise.</p>}
                     <div>
-                      <p className="line-clamp-2 text-sm font-medium">{ticket.property.title}</p>
+                      <p className="line-clamp-2 text-sm font-medium"><PropertyCode code={ticket.property.code}/> {ticket.property.title}</p>
+                      <ManagerLabel ticket={ticket} />
                       <p className="mt-1 text-xs text-muted-foreground">{categories[ticket.category]}</p>
                     </div>
                     <p className="line-clamp-2 break-words text-xs leading-relaxed text-muted-foreground">{ticket.description}</p>
@@ -102,7 +105,7 @@ export function Kanban({ columns, now }: { columns: BoardColumn[]; now: number }
                     {ticket.prerequisite && <Link href={`/ordens/${ticket.id}`} className="flex min-h-11 items-center gap-2 border-t text-xs font-semibold text-primary">{ticket.prerequisite} <ArrowRight className="size-4" /></Link>}
                     {next && <button type="button" disabled={pending} onClick={() => move(ticket, next)}
                       className="flex min-h-11 w-full items-center justify-between gap-1 border-t pt-2 text-left text-xs font-semibold text-primary hover:underline disabled:opacity-50">
-                      Mover para {statuses[next]} <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+                      Mover para {ticket.covered && next==="CONCLUIDO_VALIDACAO"?"validação da garantia":statuses[next]} <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
                     </button>}
                   </li>;
                 })}

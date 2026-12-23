@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CircleAlert, ClipboardList, Hourglass, CalendarClock, Wallet, ArrowUpRight } from "lucide-react";
+import { CalendarDays, ArrowRight, CircleAlert, ClipboardList, Hourglass, CalendarClock, Wallet, ArrowUpRight } from "lucide-react";
 import { OperationShell, NewTicketLink } from "@/components/operation-shell";
 import { TicketTable } from "@/components/ticket-display";
 import { requireUser } from "@/lib/access";
-import { internalRoles } from "@/lib/roles";
+import { buttonVariants } from "@/components/ui/button";
+import { internalRoles, managementRoles } from "@/lib/roles";
 import { getDashboard } from "@/lib/ticket-queries";
 import { currency, statuses, saoPauloDateInput, shortDate, dateTime } from "@/lib/tickets";
 
@@ -27,21 +28,24 @@ export default async function ManagementPage() {
     <OperationShell user={user} section="dashboard">
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Visão geral</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Manutenção da imobiliária · {dateTime.format(dashboard.now)}</p>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Visão geral</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Manutenções · {dateTime.format(dashboard.now)}</p>
         </div>
-        <NewTicketLink />
+        <div className="flex flex-wrap gap-2">
+          {managementRoles.includes(user.role) && <Link className={buttonVariants({variant:"outline",className:"h-10 bg-card"})} href="/vistorias/agenda"><CalendarDays aria-hidden/>Agenda de vistorias</Link>}
+          <NewTicketLink />
+        </div>
       </header>
       <section aria-label="Indicadores de manutenção" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {metrics.map(({ title, value, icon: Icon, tone, text, fila }) => (
           <Link href={`/ordens?fila=${fila}`} key={title} className="group min-w-0 rounded-xl border bg-card p-3 shadow-xs transition hover:border-primary/50 hover:shadow-sm sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <h2 className="min-h-9 text-sm leading-tight font-medium text-muted-foreground">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm leading-tight font-medium text-muted-foreground">
                 {title}
               </h2>
               <span className={`grid size-7 sm:size-9 shrink-0 place-items-center rounded-lg ${tone}`}><Icon className="size-4" aria-hidden="true" /></span>
             </div>
-            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</p>
+            <p className="mt-3 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</p>
             <p className="mt-2 text-xs text-muted-foreground">{text}</p>
           </Link>
         ))}
@@ -57,7 +61,7 @@ export default async function ManagementPage() {
               {dashboard.days.map((day, i) => <Link key={day.getTime()} href={`/ordens?dia=${saoPauloDateInput(day)}`}
                 title={shortDate.format(day)} className="flex h-32 flex-col items-center justify-end gap-1 rounded-md py-1 text-xs hover:bg-secondary">
                 <span className="font-semibold tabular-nums">{dashboard.counts[i]}</span>
-                <span className={`w-2/3 max-w-12 rounded-t-md ${dashboard.counts[i] ? "bg-primary" : "bg-border"}`}
+                <span className={`w-2/3 max-w-10 rounded-t-md ${dashboard.counts[i] ? "bg-primary" : "bg-border"}`}
                   style={{ height: Math.max(2, 72 * dashboard.counts[i] / peak) }} />
                 <span className="text-muted-foreground">{i === 6 ? "Hoje" : saoPauloDateInput(day).slice(5).split("-").reverse().join("/")}</span>
               </Link>)}

@@ -1,8 +1,10 @@
 "use server";
 
+import { propertySearchTerm } from "@/lib/property-code";
+import { serviceHours } from "@/lib/sla";
 import { z } from "zod";
 import { getDatabase } from "@/lib/db";
-import { categories, requesterTypes, urgencies, slaHours } from "@/lib/tickets";
+import { categories, requesterTypes, urgencies } from "@/lib/tickets";
 import { clientIp, limitPublicIntake } from "@/lib/public-request";
 import { actionError, nextProtocol, OperationError, refreshTicket, saveMedia, type ActionFeedback } from "@/lib/ticket-write";
 import { trackingIdentity, trackingKey } from "@/lib/public-tracking";
@@ -21,15 +23,15 @@ type IntakeFeedback = ActionFeedback & { protocol?: string };
 
 export async function submitPublicTicket(_: IntakeFeedback, form: FormData): Promise<IntakeFeedback> {
   const parsed = intake.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "Confira o código do imóvel, o CPF, o telefone e os dados do chamado." };
+  if (!parsed.success) return { error: "Confira o COD do imóvel, o CPF, o telefone e os dados do chamado." };
   const data = parsed.data;
   try {
     await limitPublicIntake(await clientIp());
     const db = getDatabase();
     const properties = await db.$queryRaw<{ id: string }[]>`
-      SELECT id FROM public.properties WHERE lower(btrim(code)) = lower(${data.code}) LIMIT 2
+      SELECT id FROM public.properties WHERE lower(btrim(code)) IN (lower(${data.code}), lower(${propertySearchTerm(data.code)})) LIMIT 2
     `;
-    if (properties.length !== 1) throw new OperationError("Não foi possível localizar o imóvel com esse código. Confira com a imobiliária.");
+    if (properties.length !== 1) throw new OperationError("Não foi possível localizar o imóvel com esse COD. Confira com a imobiliária.");
 
     const ticket = await saveMedia(form, (files) => db.$transaction(async (tx) => {
       const now = new Date();
@@ -40,7 +42,7 @@ export async function submitPublicTicket(_: IntakeFeedback, form: FormData): Pro
           requesterType: data.requesterType,
           requesterContact: data.phone, trackingKey: trackingKey(data),
           category: data.category, urgency: data.urgency, description: data.description,
-          slaDeadline: new Date(now.getTime() + slaHours[data.urgency] * 3_600_000),
+          slaDeadline: new Date(now.getTime() + (await serviceHours(tx))[data.urgency] * 3_600_000),
           media: { create: files.map((file) => ({ ...file, stage: "ABERTURA" })) },
           logs: { create: [
             { action: "Chamado aberto pelo formulário público", details: "Aguardando conferência pela imobiliária." },

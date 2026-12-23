@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 export async function requireUser(allowedRoles?: readonly Role[]) {
   const session = await auth();
   if (!session?.user) redirect("/entrar");
-  if (allowedRoles && !allowedRoles.includes(session.user.role)) {
+  if ((!allowedRoles && ["GESTOR_CONTRATOS","VISTORIADOR"].includes(session.user.role)) || (allowedRoles && !allowedRoles.includes(session.user.role))) {
     redirect("/acesso-negado");
   }
 

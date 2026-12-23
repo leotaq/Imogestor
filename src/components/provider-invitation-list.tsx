@@ -1,23 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import Link from "next/link";
+import { revokeInvitation } from "@/app/ordens/cotacoes";
+import { useActionState, useRef, useState } from "react";
 import { Copy, MessageCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { dateTime } from "@/lib/tickets";
 import type { ProviderInvitation } from "@/lib/provider-invitations";
 
-function InvitationRow({ invitation }: { invitation: ProviderInvitation }) {
+function InvitationRow({ invitation, orderId, canRevoke }: { canRevoke:boolean; invitation: ProviderInvitation; orderId?: string }) {
+  const [result,revoke,pending]=useActionState(revokeInvitation,{});
   const field = useRef<HTMLInputElement>(null);
   const [feedback, setFeedback] = useState("");
-
-  function share() {
-    if (!invitation.link || !invitation.whatsapp) return;
-    const url = new URL(invitation.link, window.location.origin);
-    const message = "Olá, " + invitation.name + "! " + (invitation.hasQuote ? "Confira seu orçamento" : "Envie seu orçamento")
-      + " para a ordem " + invitation.protocol + " no Novo Gestor. Entre com sua conta pelo link " + url.href;
-    window.open("https://wa.me/" + invitation.whatsapp + "?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
-  }
 
   async function copyLink() {
     if (!invitation.link) return;
@@ -47,16 +42,29 @@ function InvitationRow({ invitation }: { invitation: ProviderInvitation }) {
         onFocus={(event) => event.currentTarget.select()} className="text-xs" />
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={copyLink}><Copy aria-hidden="true" /> Copiar link</Button>
-        {invitation.whatsapp && <Button type="button" variant="outline" size="sm" onClick={share}>
-          <MessageCircle aria-hidden="true" /> Abrir WhatsApp
-        </Button>}
+        {orderId && !invitation.hasQuote && <Link className={buttonVariants({variant:"outline",size:"sm"})}
+          href={"/ordens/"+orderId+"/comunicacao?convite="+invitation.id}>
+          <MessageCircle aria-hidden="true" /> Preparar WhatsApp
+        </Link>}
       </div>
+      {orderId && canRevoke && !invitation.hasQuote && <details className="pt-1 text-sm">
+        <summary className="cursor-pointer font-medium text-destructive">Revogar convite de {invitation.name}</summary>
+        <form action={revoke} className="mt-2 grid gap-2 rounded-lg bg-secondary p-3">
+          <p>O link e a pendência deste prestador serão encerrados. Um novo convite terá outro link.</p>
+          <input type="hidden" name="id" value={orderId}/>
+          <input type="hidden" name="provider" value={invitation.providerId}/>
+          <input type="hidden" name="invitation" value={invitation.id}/>
+          <label>Motivo da revogação<Input name="reason" required minLength={5} maxLength={300}/></label>
+          <Button disabled={pending} variant="outline">Confirmar revogação</Button>
+          {result.error && <p role="alert">{result.error}</p>}
+        </form>
+      </details>}
       {feedback && <p role="status" className="text-xs text-primary">{feedback}</p>}
     </div>}
   </li>;
 }
 
-export function ProviderInvitationList({ invitations }: { invitations: ProviderInvitation[] }) {
+export function ProviderInvitationList({ invitations, orderId, canRevoke }: { canRevoke:boolean; invitations: ProviderInvitation[]; orderId?: string }) {
   const [waitingOnly, setWaitingOnly] = useState(false);
   const waiting = invitations.filter(item => item.link && !item.hasQuote);
   const filtered = waitingOnly && waiting.length ? waiting : invitations;
@@ -69,7 +77,7 @@ export function ProviderInvitationList({ invitations }: { invitations: ProviderI
       </Button>}
     </div>}
     {invitations.length ? <ul aria-label="Prestadores convidados" className="space-y-2">
-      {filtered.map((invitation) => <InvitationRow key={invitation.id} invitation={invitation} />)}
+      {filtered.map((invitation) => <InvitationRow key={invitation.id} invitation={invitation} orderId={orderId} canRevoke={canRevoke} />)}
     </ul> : <p className="text-sm text-muted-foreground">Nenhum prestador convidado para esta cotação.</p>}
   </div>;
 }

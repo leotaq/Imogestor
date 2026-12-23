@@ -1,3 +1,4 @@
+import { internalReady } from "@/lib/internal-orders";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Columns3, List, Search, Trash2 } from "lucide-react";
@@ -7,10 +8,13 @@ import { Input } from "@/components/ui/input";
 import { NewTicketLink, OperationShell } from "@/components/operation-shell";
 import { TicketTable } from "@/components/ticket-display";
 import { Kanban } from "@/components/kanban";
+import { assignmentsReady, managerLabels } from "@/lib/assignments";
+import { acknowledgeTransfer } from "./atribuicao";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { providerKanbanStatuses, ticketStatusFilter, transitionChoices } from "@/lib/ticket-policy";
 import { internalRoles, managementRoles } from "@/lib/roles";
+import { warrantyMatches } from "@/lib/warranty";
 import { buildTicketFilter, currentTicketTime, hydrateTickets, ticketSummary } from "@/lib/ticket-queries";
 import { categories, statuses, urgencies, queues, parseSaoPauloDate, shortDate } from "@/lib/tickets";
 import { ticketFilters } from "@/lib/ticket-validation";
@@ -27,11 +31,13 @@ const filterControls = [
 
 export default async function TicketsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
+  const assignments = await assignmentsReady(user);
   const internal = internalRoles.includes(user.role);
   const parsedFilters = ticketFilters.parse(await searchParams);
   const allowedStatuses = user.role === "PRESTADOR" ? providerKanbanStatuses : Object.keys(statuses) as TicketStatus[];
   const filters = {
     ...parsedFilters,
+    gestor: assignments ? parsedFilters.gestor : undefined,
     contato: internal ? parsedFilters.contato : undefined,
     escopo: internal ? parsedFilters.escopo : undefined,
     status: parsedFilters.status && allowedStatuses.includes(parsedFilters.status) ? parsedFilters.status : undefined,
@@ -87,11 +93,27 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
     where, select: ticketSummary, orderBy: filters.fila ? [{ slaDeadline: "asc" }, { id: "asc" }] : [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * pageSize, take: pageSize,
   }));
 
+  const displayed = columns ? columns.flatMap(c => c.tickets) : tickets;
+  const warranties = managementRoles.includes(user.role) ? await warrantyMatches(displayed
+    .filter(t=>t.status==="NOVO_CHAMADO"||t.status==="EM_COTACAO").map(t=>t.id),db,now) : null;
+  const ids = displayed.map(t=>t.id);
+  const internalIds = new Set(managementRoles.includes(user.role) && ids.length && await internalReady(db)
+    ? (await db.internalOrder.findMany({where:{ticketId:{in:ids}},select:{ticketId:true}})).map(r=>r.ticketId) : []);
+  const labels = assignments || internalIds.size ? await managerLabels(assignments ? ids : [...internalIds]) : null;
+  const transfers = assignments && user.role === "GESTOR_PATRIMONIAL" ? await db.ticketAssignment.findMany({
+    where: { managerId: user.id, unread: true, ticket: { deletedAt: null } },
+    select: { ticketId: true, revision: true, ticket: { select: { protocol: true } } },
+  }) : [];
+  function withManager<T extends { id: string }>(ticket: T) {
+    return {...ticket, internal:internalIds.has(ticket.id), warrantyPending: warranties?.get(ticket.id)?.some(w=>!w.reviewed),
+      managerName: labels && (assignments || internalIds.has(ticket.id)) ? labels.get(ticket.id)?.name ?? "Sem responsável" : undefined};
+  }
+
   return (
     <OperationShell user={user} section={filters.view}>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Ordens de serviço</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Ordens de serviço</h1>
           <p className="mt-2 text-sm text-muted-foreground">{user.role === "PRESTADOR"
             ? "Veja seus convites para cotações abertas e as ordens atribuídas à sua conta."
             : internal ? "Acompanhe a demanda da imobiliária ou veja as solicitações que você abriu."
@@ -102,6 +124,24 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           <NewTicketLink />
         </div>}
       </header>
+      {transfers.length > 0 && <section className="mb-4 rounded-xl border bg-secondary p-4 text-sm">
+        <h2 className="font-semibold">Ordens encaminhadas para você</h2>
+        {transfers.map(t => <form key={t.revision} action={acknowledgeTransfer} className="mt-2 flex items-center justify-between gap-2">
+          <input type="hidden" name="id" value={t.ticketId} /><input type="hidden" name="revision" value={t.revision} />
+          <Link className="font-medium text-primary underline" href={"/ordens/" + t.ticketId}>{t.ticket.protocol}</Link>
+          <Button size="sm" variant="outline">Marcar como lida</Button>
+        </form>)}
+      </section>}
+      {assignments && <nav aria-label="Gestor responsável" className="mb-3 flex flex-wrap gap-2">
+        {([["", "Todas as ordens"], ["eu", "Sob minha responsabilidade"], ["sem", "Sem responsável"]] as const).map(([value,label]) => {
+          const params = new URLSearchParams(filterUrl(filters.view).split("?")[1]);
+          if (value) params.set("gestor", value);
+          else params.delete("gestor");
+          const selected = (filters.gestor ?? "") === value;
+          return <Link key={label} href={"/ordens?" + params} aria-current={selected ? "page" : undefined}
+            className={buttonVariants({ size: "sm", variant: selected ? "default" : "outline" })}>{label}</Link>;
+        })}
+      </nav>}
       {internal && <nav aria-label="Solicitações da equipe" className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-lg border bg-card p-1">
         {(["todas", "minhas"] as const).map((scope) => {
           const selected = scope === (filters.escopo ?? "todas");
@@ -129,6 +169,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           {filters.dia && <input type="hidden" name="dia" value={filters.dia} />}
           {filters.fila && <input type="hidden" name="fila" value={filters.fila} />}
           {filters.view === "quadro" && <input type="hidden" name="view" value="quadro" />}
+          {filters.gestor && <input type="hidden" name="gestor" value={filters.gestor} />}
           {filters.escopo && <input type="hidden" name="escopo" value={filters.escopo} />}
           <label className="grid gap-1.5 text-sm font-medium">
             Buscar
@@ -167,9 +208,15 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
           </Link>
         </nav>
       </div>
-      {columns ? <Kanban columns={columns} now={now} /> : (
+      {columns ? <Kanban columns={columns.map(c => ({ ...c, tickets: c.tickets.map(t => {
+        const row=withManager(t);
+        if (t.covered && managementRoles.includes(user.role) && labels?.get(t.id)?.id!==user.id)
+          return {...row,destinations:[],prerequisite:"Garantia com o gestor patrimonial"};
+        return row.internal && t.status==="NOVO_CHAMADO" && labels?.get(t.id)?.id!==user.id
+          ? {...row,destinations:[],prerequisite:"Aguardar o gestor patrimonial"} : row;
+      }) }))} now={now} /> : (
         <section aria-label="Ordens encontradas" className="overflow-hidden rounded-xl border bg-card shadow-xs">
-          <TicketTable tickets={tickets} now={now} />
+          <TicketTable tickets={tickets.map(withManager)} now={now} />
           {pages > 1 && <nav aria-label="Paginação" className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm">
             <p>Página {page} de {pages}</p>
             <div className="flex gap-2">

@@ -10,6 +10,9 @@ datasource db {
 enum Role {
   ADMIN
   GESTOR
+  GESTOR_PATRIMONIAL
+  VISTORIADOR
+  GESTOR_CONTRATOS
   ATENDENTE
   SOLICITANTE
   PROPRIETARIO
@@ -96,18 +99,27 @@ model User {
   passwordHash String
   sessionVersion Int            @default(0)
   role         Role
+  roles        Role[]           @default([])
   specialties  TicketCategory[] @default([])
   active       Boolean          @default(true)
 
   ownedProperties  Property[]    @relation("PropertyOwner")
   rentedProperties Property[]    @relation("PropertyTenant")
   requestedTickets Ticket[]      @relation("TicketRequester")
+  managedOrders    TicketAssignment[]
   assignedTickets  Ticket[]      @relation("TicketAssignedProvider")
   quotes           Quote[]
   quoteInvites     QuoteInvite[]
   documents        FinancialDocument[]
   media            TicketMedia[]
   logs             TicketLog[]
+  requestedInspections Inspection[] @relation("InspectionRequester")
+  assignedInspections Inspection[] @relation("InspectionInspector")
+  inspectionReports InspectionReport[]
+  inspectionPhotos InspectionPhoto[]
+  inspectionEvents InspectionEvent[]
+  inspectionNotices InspectionNotice[] @relation("InspectionRecipient")
+  sentInspectionNotices InspectionNotice[] @relation("InspectionSender")
 }
 
 model Property {
@@ -143,7 +155,23 @@ model Contact {
   @@unique([kind, phone, nameKey])
 }
 
+model TicketAssignment {
+  ticketId  String @id
+  managerId String
+  revision  String @default(uuid()) @db.Uuid
+  unread    Boolean @default(false)
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  manager   User @relation(fields: [managerId], references: [id], onDelete: Restrict)
+
+  @@index([managerId, unread])
+}
+
 model Ticket {
+  technicalReview TechnicalReview?
+  warrantyClaim WarrantyClaim?
+  internalOrder InternalOrder?
+  ownerRepair OwnerRepair?
+  assignment TicketAssignment?
   trackingKey String?
   deletedAt DateTime?
   contactId String?  @db.Uuid
@@ -186,6 +214,7 @@ model Ticket {
   media            TicketMedia[]
   logs             TicketLog[]
 
+
   @@index([propertyId, createdAt])
   @@index([sourcePropertyId, createdAt])
   @@index([requesterId])
@@ -222,6 +251,7 @@ model TicketSequence {
 }
 
 model Quote {
+  warrantyClaims WarrantyClaim[]
   id            String      @id @default(cuid())
   ticketId      String
   providerId    String
@@ -287,6 +317,7 @@ model TicketLog {
   action     String
   details    String   @db.Text
   isInternal Boolean  @default(false)
+  actorRole  Role?
   ipAddress  String?  @db.Inet
   createdAt  DateTime @default(now())
 
@@ -295,4 +326,253 @@ model TicketLog {
 
   @@index([ticketId, createdAt])
   @@index([userId])
+}
+
+model NoticeFlag {
+  key      String
+  scope    String
+  priority Boolean @default(false)
+  read     Boolean @default(false)
+  done     Boolean @default(false)
+  dismissed Boolean @default(false)
+  actorId  String
+  updatedAt DateTime @updatedAt
+
+  @@id([scope, key])
+}
+
+model NoticeSettings {
+  scope String @id
+  config Json
+}
+
+model OwnerRepair {
+  ticketId String @id
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  phase String
+  revision String @default(uuid())
+  linkHash String? @unique
+  expires DateTime?
+  owner String?
+  phone String?
+  executor String?
+  access String?
+  proposed DateTime?
+  deadline DateTime?
+  requirements String[] @default([])
+  photoIds String[] @default([])
+  updatedAt DateTime @updatedAt
+}
+
+model InternalOrder {
+  ticketId String @id
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  participants Json
+  revision String @default(uuid())
+}
+
+model WarrantyClaim {
+  ticketId String @id
+  ticket Ticket @relation(fields:[ticketId], references:[id], onDelete:Cascade)
+  quoteId String
+  quote Quote @relation(fields:[quoteId], references:[id], onDelete:Restrict)
+  createdAt DateTime @default(now())
+  @@index([quoteId])
+}
+
+model PropertyEvent {
+  id String @id @db.Uuid
+  propertyId String @db.Uuid
+  kind String
+  occurredOn String
+  room String
+  description String
+  ticketId String?
+  resolvesId String? @unique @db.Uuid
+  authorId String
+  authorRole Role?
+  inspectionId String? @unique @db.Uuid
+  createdAt DateTime @default(now())
+  @@index([propertyId, occurredOn, createdAt])
+}
+
+model TechnicalReview {
+  ticketId String @id
+  ticket Ticket @relation(fields:[ticketId], references:[id], onDelete:Cascade)
+  phase String
+  reason String
+  outcome String?
+  revision String @db.Uuid
+  openedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([phase])
+}
+
+enum InspectionType {
+  OCUPACAO
+  DESOCUPACAO
+  REVISTORIA
+  FOTOGRAFICA
+  CONHECIMENTO
+}
+
+enum InspectionStatus {
+  SOLICITADA
+  AGENDADA
+  REAGENDAR
+  REALIZADA
+  FINALIZADA
+  CANCELADA
+}
+
+model InspectionSequence {
+  year Int @id
+  value Int
+}
+
+model Inspection {
+  id String @id @default(uuid()) @db.Uuid
+  protocol String @unique
+  propertyId String @db.Uuid
+  type InspectionType
+  status InspectionStatus @default(SOLICITADA)
+  requesterId String
+  requesterRole Role
+  requester User @relation("InspectionRequester",fields:[requesterId],references:[id],onDelete:Restrict)
+  inspectorId String?
+  inspector User? @relation("InspectionInspector",fields:[inspectorId],references:[id],onDelete:Restrict)
+  relatedId String? @db.Uuid
+  related Inspection? @relation("InspectionRelated",fields:[relatedId],references:[id],onDelete:Restrict)
+  followUps Inspection[] @relation("InspectionRelated")
+  reference String @default("")
+  instructions String @default("")
+  accessNotes String @default("")
+  desiredBy DateTime?
+  keyPickup String @default("")
+  accessContact String @default("")
+  priority Boolean @default(false)
+  performedAt DateTime?
+  requiresPhotos Boolean @default(false)
+  scheduledStart DateTime?
+  scheduledEnd DateTime?
+  revision Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  reports InspectionReport[]
+  photos InspectionPhoto[]
+  events InspectionEvent[]
+  @@index([propertyId,createdAt])
+  @@index([inspectorId,status,scheduledStart])
+  @@index([status,scheduledStart])
+}
+
+model InspectionReport {
+  id String @id @default(uuid()) @db.Uuid
+  inspectionId String @db.Uuid
+  inspection Inspection @relation(fields:[inspectionId],references:[id],onDelete:Restrict)
+  version Int
+  authorId String
+  author User @relation(fields:[authorId],references:[id],onDelete:Restrict)
+  summary String
+  rooms Json
+  photoKeys String[] @default([])
+  createdAt DateTime @default(now())
+  @@unique([inspectionId,version])
+}
+
+model InspectionPhoto {
+  key String @id
+  inspectionId String @db.Uuid
+  inspection Inspection @relation(fields:[inspectionId],references:[id],onDelete:Restrict)
+  uploaderId String
+  uploader User @relation(fields:[uploaderId],references:[id],onDelete:Restrict)
+  createdAt DateTime @default(now())
+  @@index([inspectionId])
+}
+
+model InspectionEvent {
+  id String @id @default(uuid()) @db.Uuid
+  inspectionId String @db.Uuid
+  inspection Inspection @relation(fields:[inspectionId],references:[id],onDelete:Restrict)
+  actorId String
+  actor User @relation(fields:[actorId],references:[id],onDelete:Restrict)
+  actorRole Role
+  action String
+  note String
+  createdAt DateTime @default(now())
+  notices InspectionNotice[]
+  @@index([inspectionId,createdAt])
+}
+
+model InspectionNotice {
+  id String @id @default(uuid()) @db.Uuid
+  eventId String @db.Uuid
+  event InspectionEvent @relation(fields:[eventId],references:[id],onDelete:Restrict)
+  recipientId String
+  recipient User @relation("InspectionRecipient",fields:[recipientId],references:[id],onDelete:Restrict)
+  recipientRole Role
+  message String
+  readAt DateTime?
+  sentAt DateTime?
+  sentById String?
+  sentBy User? @relation("InspectionSender",fields:[sentById],references:[id],onDelete:Restrict)
+  supersededAt DateTime?
+  createdAt DateTime @default(now())
+  @@unique([eventId,recipientId,recipientRole])
+  @@index([recipientId,recipientRole,readAt])
+}
+
+model ContractTask {
+  id String @id @default(uuid()) @db.Uuid
+  number Int @unique @default(autoincrement())
+  propertyId String @db.Uuid
+  requesterId String
+  managerId String?
+  reasons String[]
+  subtypes String[]
+  other String
+  details Json
+  priority Boolean @default(false)
+  stage String @default("received")
+  delivery String
+  draftDue String
+  reviewDue String
+  visitDue String
+  visitPlan String
+  inspectionId String? @unique @db.Uuid
+  waiver String @default("")
+  signed String?
+  delivered String?
+  revision Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events ContractEvent[]
+  files ContractFile[]
+  @@index([propertyId,delivery])
+  @@index([stage,delivery])
+}
+model ContractEvent {
+  id String @id @default(uuid()) @db.Uuid
+  contractId String @db.Uuid
+  task ContractTask @relation(fields:[contractId],references:[id],onDelete:Restrict)
+  actorId String
+  actorRole Role
+  title String
+  note String
+  stage String
+  createdAt DateTime @default(now())
+  @@index([contractId,createdAt])
+}
+model ContractFile {
+  id String @id @default(uuid()) @db.Uuid
+  contractId String @db.Uuid
+  task ContractTask @relation(fields:[contractId],references:[id],onDelete:Restrict)
+  name String
+  mime String
+  content Bytes
+  @@index([contractId])
+}
+model ContractSettings {
+  id Int @id
+  config Json
 }

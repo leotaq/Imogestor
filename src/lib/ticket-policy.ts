@@ -52,6 +52,7 @@ export function ticketScope(user: Actor, mine = false): Prisma.TicketWhereInput 
 }
 
 function visibility(user: Actor, mine: boolean): Prisma.TicketWhereInput {
+  if (user.role === "VISTORIADOR" || user.role === "GESTOR_CONTRATOS") return { id: { in: [] } };
   if (internalRoles.includes(user.role)) return mine ? { requesterId: user.id } : {};
   if (user.role === "PROPRIETARIO") return { property: { ownerId: user.id } };
   if (user.role === "PRESTADOR") return {
@@ -85,7 +86,7 @@ export function attachmentStagesFor(user: Actor, ticket: OrderAccess): MediaStag
 }
 
 export function canReadReport(user: Actor) {
-  return user.role !== "PRESTADOR" && user.role !== "ATENDENTE";
+  return user.role !== "PRESTADOR" && user.role !== "ATENDENTE" && user.role !== "VISTORIADOR" && user.role !== "GESTOR_CONTRATOS";
 }
 
 export function ticketLogScope(user: Actor): Prisma.TicketLogWhereInput {
@@ -105,7 +106,7 @@ export function ticketLogScope(user: Actor): Prisma.TicketLogWhereInput {
         "Chamado aberto", "Chamado aberto pelo formulário público", "Status atualizado",
         "Anexos adicionados", "Serviço validado", "Chamado cancelado",
       ] } },
-      { action: { in: ["Pagamento confirmado", "Pagamento voltou a pendente"] }, ticket: assignedProviderOrders(user.id) },
+      { action: { in: ["Garantia acionada","Visita em garantia agendada","Reparo em garantia validado","Pagamento confirmado", "Pagamento voltou a pendente"] }, ticket: assignedProviderOrders(user.id) },
       { action: "Atualização registrada", userId: user.id },
     ],
   };

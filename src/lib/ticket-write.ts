@@ -51,7 +51,7 @@ export async function nextProtocol(tx: Prisma.TransactionClient, now: Date) {
 
 export async function saveMedia<T>(form: FormData, persist: (
   media: { id: string; url: string; fileType: "IMAGE" | "VIDEO" }[],
-) => Promise<T>) {
+) => Promise<T>, photosOnly = false) {
   const files = form.getAll("files").filter((file) => !(file instanceof File && file.size === 0));
   const validated = uploadsSchema.safeParse(files);
   if (!validated.success) throw new OperationError("Envie até 5 arquivos de até 10 MB cada, com limite total de 25 MB.");
@@ -61,6 +61,7 @@ export async function saveMedia<T>(form: FormData, persist: (
   try {
     for (const file of validated.data) {
       const media = await prepareMedia(file);
+      if (photosOnly && media?.fileType !== "IMAGE") throw new OperationError("Use apenas fotos válidas em JPEG, PNG ou WebP.");
       if (!media) throw new OperationError("Formato inválido. Use imagens JPEG, PNG ou WebP, ou vídeos MP4 ou WebM.");
       await mediaStorage.put(media.key, media.bytes);
       written.push(media.key);

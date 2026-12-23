@@ -4,12 +4,11 @@ import { useState } from "react";
 import { CheckCircle2, Pencil, Search, Trash2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { internalRoles, roleLabels, roles } from "@/lib/roles";
-import { AccountDialog, type Account, type Panel, type Person } from "./account-dialog";
+import { accountRoles, teamRoles, roleLabels, roles } from "@/lib/roles";
+import { AccountDialog, type Account, type Panel } from "./account-dialog";
 
 type Props = {
   accounts: Account[];
-  people: Person[];
   newProvider: boolean;
   group: string;
 };
@@ -26,23 +25,18 @@ function matches(account: Account, query: string) {
 
 const selectClass = "h-10 min-w-0 rounded-md border border-input bg-card px-3 text-sm focus-visible:outline-ring";
 
-const positions: Record<string, string> = {
-  assistant: "Assistente", attendant: "Atendimento", inspector: "Vistoria", manager: "Gestão", marketing: "Marketing",
-};
-
-export function UserManagement({ accounts, people, newProvider, group }: Props) {
+export function UserManagement({ accounts, newProvider, group }: Props) {
   const team = group === "equipe";
   const providersOnly = group === "prestadores";
-  const members = accounts.filter(a => team ? internalRoles.includes(a.role) : !providersOnly || a.role === "PRESTADOR");
+  const members = accounts.filter(a => team ? accountRoles(a.role,a.roles).some(r => teamRoles.includes(r)) : !providersOnly || accountRoles(a.role,a.roles).includes("PRESTADOR"));
   const [query, setQuery] = useState("");
   const [profile, setProfile] = useState("");
   const [status, setStatus] = useState("");
   const [notice, setNotice] = useState("");
   const [panel, setPanel] = useState<Panel | null>(newProvider ? { intent: "create", role: "PRESTADOR" } : null);
   const term = normalize(query);
-  const unlinked = team && !profile && (!status || status === "missing") ? people.filter(p => normalize(p.name).includes(term)) : [];
-  const visible = members.filter((account) => (!profile || account.role === profile)
-    && status !== "missing" && (!status || (status === "active") === (account.active && !account.blocked)) && matches(account, term));
+  const visible = members.filter((account) => (!profile || accountRoles(account.role,account.roles).some(r => r === profile))
+    && (!status || (status === "active") === (account.active && !account.blocked)) && matches(account, term));
 
   function clearFilters() {
     setQuery("");
@@ -61,7 +55,7 @@ export function UserManagement({ accounts, people, newProvider, group }: Props) 
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
         <h2 className="text-xl font-semibold">{team ? "Equipe da imobiliária" : providersOnly ? "Prestadores" : "Todas as contas de acesso"}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">{team ? "Edite o acesso e o cargo no Imogestor. Os nomes vinculados vêm do cadastro compartilhado." : providersOnly ? "Prestadores podem entrar com o WhatsApp ou nome de usuário cadastrado." : "Contas com login, inclusive acessos desativados."}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{team ? "Cadastre os funcionários e defina suas funções e dados de acesso no Imogestor." : providersOnly ? "Prestadores podem entrar com o WhatsApp ou nome de usuário cadastrado." : "Contas com login, inclusive acessos desativados."}</p>
       </div>
       <Button className="h-10" onClick={() => setPanel({ intent: "create", role: providersOnly ? "PRESTADOR" : roles.find((value) => value === profile) ?? "ATENDENTE" })}>
         <UserPlus aria-hidden="true" />{providersOnly ? "Adicionar prestador" : "Criar acesso"}
@@ -79,17 +73,16 @@ export function UserManagement({ accounts, people, newProvider, group }: Props) 
         </label>
         {!providersOnly && <select aria-label="Filtrar por perfil" className={selectClass} value={profile} onChange={(e) => setProfile(e.target.value)}>
           <option value="">Todos os perfis</option>
-          {(team ? internalRoles : roles).map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}
+          {(team ? teamRoles : roles).map((role) => <option key={role} value={role}>{roleLabels[role]}</option>)}
         </select>}
         <select aria-label="Filtrar por acesso" className={selectClass} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">Todos os acessos</option>
           <option value="active">Ativos</option>
           <option value="inactive">Inativos</option>
-          {team && <option value="missing">Sem conta</option>}
         </select>
       </div>
       <div className="flex min-h-10 items-center justify-between gap-2 border-y bg-secondary/50 px-4 text-xs font-medium text-muted-foreground">
-        <span aria-live="polite">{visible.length} com conta {team && " · " + unlinked.length + " sem conta"}</span>
+        <span aria-live="polite">{visible.length} com acesso cadastrado</span>
         {(query || profile || status) && <Button variant="link" size="sm" onClick={clearFilters}>Limpar filtros</Button>}
       </div>
       <ul className="divide-y">
@@ -106,7 +99,7 @@ export function UserManagement({ accounts, people, newProvider, group }: Props) 
                 <p className="text-xs wrap-anywhere text-muted-foreground">{[account.username, account.email, account.phone].filter(Boolean).join(" · ")}</p>
               </div>
             </div>
-            <p className="text-sm text-muted-foreground">{roleLabels[role]}</p>
+            <p className="text-sm text-muted-foreground">{accountRoles(role,account.roles).map(r=>roleLabels[r]).join(" · ")}</p>
             <div>
               <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${enabled ? "bg-emerald-50 text-emerald-800" : "bg-zinc-100 text-zinc-700"}`}>
                 {blocked ? "Inativo na equipe" : active ? "Ativo" : "Desativado"}
@@ -132,17 +125,9 @@ export function UserManagement({ accounts, people, newProvider, group }: Props) 
             </p>}
           </li>;
         })}
-        {unlinked.map(person => <li key={person.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
-          <div><p className="text-sm font-semibold">{person.name}</p>
-            <p className="text-xs text-muted-foreground">{positions[person.role] ?? person.role} · {person.active ? "Sem conta" : "Inativo no cadastro compartilhado"}</p>
-          </div>
-          {person.active && <Button variant="outline" size="sm" onClick={() => setPanel({ intent: "create", role: "ATENDENTE", personId: person.id })}>
-            Habilitar acesso
-          </Button>}
-        </li>)}
       </ul>
-      {!visible.length && !unlinked.length && <p className="p-8 text-center text-sm text-muted-foreground">Nenhum usuário encontrado.</p>}
+      {!visible.length && <p className="p-8 text-center text-sm text-muted-foreground">Nenhum usuário encontrado.</p>}
     </section>
-    {panel && <AccountDialog panel={panel} people={people.filter(person => person.active)} close={close} />}
+    {panel && <AccountDialog panel={panel} close={close} />}
   </>;
 }

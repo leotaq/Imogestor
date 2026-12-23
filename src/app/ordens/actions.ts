@@ -1,14 +1,22 @@
 "use server";
 
+import { roleScope } from "@/lib/roles";
+
+import { serviceHours } from "@/lib/sla";
+import { statusLabel } from "@/lib/tickets";
+import { warrantyClaims } from "@/lib/warranty";
+import { requireIntakeManager } from "@/lib/internal-orders";
+import { checkRepair } from "@/lib/owner-repair";
 import { revalidatePath } from "next/cache";
 import { orderChange, changeOrder } from "@/lib/order-management";
 import { resolveContact } from "@/lib/contacts";
 import { redirect } from "next/navigation";
 import { getDatabase } from "@/lib/db";
+import { canReversePayment } from "@/lib/payment-permissions";
 import { requireUser } from "@/lib/access";
 import { attachmentStagesFor, managesTickets, transitionChoices } from "@/lib/ticket-policy";
 import { internalRoles, managementRoles } from "@/lib/roles";
-import { closedStatuses, mediaStages, responsibilities, slaHours, statuses } from "@/lib/tickets";
+import { closedStatuses, mediaStages, responsibilities } from "@/lib/tickets";
 import { auditSchema, createTicketSchema, ticketId, transitionSchema, triageSchema, uploadStage } from "@/lib/ticket-validation";
 import { getNovabasePerson, getNovabaseProperties, propertySearchLimit, searchNovabaseProperties } from "@/lib/novabase-catalog";
 import { z } from "zod";
@@ -46,9 +54,9 @@ export async function createTicket(_: ActionFeedback, form: FormData): Promise<A
         data: {
           category, urgency, description, protocol, requesterId: user.id, sourcePropertyId: property.id,
           contactId: contact.id, requesterType: contact.kind, requesterName: contact.name, requesterContact: contact.phone,
-          slaDeadline: new Date(now.getTime() + slaHours[urgency] * 3_600_000),
+          slaDeadline: new Date(now.getTime() + (await serviceHours(tx))[urgency] * 3_600_000),
           media: { create: files.map((file) => ({ ...file, stage: "ABERTURA", uploadedById: user.id })) },
-          logs: { create: { userId: user.id, action: "Chamado aberto", details: description } },
+          logs: { create: { userId: user.id, actorRole: user.role, action: "Chamado aberto", details: description } },
         },
         select: { id: true },
       });
@@ -74,6 +82,12 @@ export async function transitionTicket(_: ActionFeedback, form: FormData): Promi
   try {
     await getDatabase().$transaction(async (tx) => {
       const ticket = await lockedTicket(tx, user, id);
+      await checkRepair(tx, id);
+      if (ticket.status==="NOVO_CHAMADO") await requireIntakeManager(tx,id,user.id);
+      const claim=(await warrantyClaims([id],tx)).get(id);
+      if (claim && !(user.role==="PRESTADOR" && to==="CONCLUIDO_VALIDACAO") &&
+          (user.role!=="GESTOR_PATRIMONIAL" || (await tx.ticketAssignment.findUnique({where:{ticketId:id}}))?.managerId!==user.id))
+        throw new OperationError("A garantia está com o gestor patrimonial responsável.");
       if (ticket.status !== from) throw new OperationError("O status mudou. Atualize a página e tente novamente.");
       if (to === "FINALIZADO") throw new OperationError("A ordem só é finalizada quando o pagamento é confirmado.");
       if (!transitionChoices(user, ticket).includes(to)) throw new OperationError("Essa mudança de status está indisponível.");
@@ -92,8 +106,8 @@ export async function transitionTicket(_: ActionFeedback, form: FormData): Promi
       await tx.ticket.update({ where: { id }, data: { status: to, ...(to === "CANCELADO" ? { approvalToken: null, approvalExpiresAt: null } : {}) } });
       await tx.ticketLog.create({
         data: {
-          ticketId: id, userId: user.id, action: to === "CANCELADO" ? "Chamado cancelado" : "Status atualizado",
-          details: `${statuses[from]} → ${statuses[to]}${reason ? ` · ${reason}` : ""}`,
+          ticketId: id, userId: user.id, actorRole: user.role, action: to === "CANCELADO" ? "Chamado cancelado" : "Status atualizado",
+          details: `${statusLabel({status:from,covered:!!claim,paid:false,ownerCompleted:false})} → ${statusLabel({status:to,covered:!!claim,paid:false,ownerCompleted:false})}${reason ? ` · ${reason}` : ""}`,
         },
       });
     });
@@ -113,9 +127,12 @@ export async function updateTriage(_: ActionFeedback, form: FormData): Promise<A
   try {
     await getDatabase().$transaction(async (tx) => {
       const ticket = await lockedTicket(tx, user, id);
+      await checkRepair(tx, id, true);
+      if ((await warrantyClaims([id],tx)).has(id)) throw new OperationError("A garantia mantém o prestador original.");
+      if (ticket.status==="NOVO_CHAMADO") await requireIntakeManager(tx,id,user.id);
       if (closedStatuses.includes(ticket.status)) throw new OperationError("A ordem está encerrada.");
       const provider = providerId ? await tx.user.findFirst({
-        where: { id: providerId, role: "PRESTADOR", active: true },
+        where: { id: providerId, ...roleScope(["PRESTADOR"]), active: true },
         select: { id: true, name: true, sourcePersonId: true },
       }) : null;
       const person = provider?.sourcePersonId ? await getNovabasePerson(provider.sourcePersonId, tx) : null;
@@ -132,7 +149,7 @@ export async function updateTriage(_: ActionFeedback, form: FormData): Promise<A
       await tx.ticket.update({ where: { id }, data: { responsibility, assignedProviderId: providerId || null } });
       await tx.ticketLog.create({
         data: {
-          ticketId: id, userId: user.id, action: "Triagem atualizada", isInternal: false,
+          ticketId: id, userId: user.id, actorRole: user.role, action: "Triagem atualizada", isInternal: false,
           details: `Responsabilidade: ${responsibilities[responsibility]}. Prestador: ${person?.name ?? provider?.name ?? (providerId ? "inalterado" : "a definir")}.`,
         },
       });
@@ -145,7 +162,7 @@ export async function updateTriage(_: ActionFeedback, form: FormData): Promise<A
 }
 
 export async function markTicketPayment(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
-  const user = await requireUser(["SOLICITANTE", "PRESTADOR"]);
+  const user = await requireUser(["SOLICITANTE", "PRESTADOR", "ADMIN", "GESTOR_PATRIMONIAL"]);
   const parsed = z.object({ id: ticketId, paid: z.enum(["true", "false"]) }).safeParse({
     id: form.get("id"), paid: form.get("paid"),
   });
@@ -156,9 +173,17 @@ export async function markTicketPayment(_: ActionFeedback, form: FormData): Prom
   try {
     await getDatabase().$transaction(async (tx) => {
       const ticket = await lockedTicket(tx, user, id);
+      await checkRepair(tx, id);
+      if ((await warrantyClaims([id],tx)).has(id)) throw new OperationError("Reparos em garantia não geram pagamento.");
       const allowed = (user.role === "SOLICITANTE" && ticket.requesterId === user.id) ||
         (user.role === "PRESTADOR" && ticket.assignedProviderId === user.id);
-      if (!allowed) throw new OperationError("Somente o inquilino ou o prestador atribuído podem atualizar o pagamento.");
+      if (paid && !allowed) throw new OperationError("Somente o inquilino ou o prestador atribuído podem confirmar o pagamento.");
+      if (!paid) {
+        const assignment = await tx.ticketAssignment.findUnique({ where: { ticketId: id } });
+        if (!canReversePayment(user, assignment?.managerId)) {
+          throw new OperationError("Somente o administrador ou o gestor patrimonial responsável podem reverter o pagamento.");
+        }
+      }
       if (ticket.status !== "CONCLUIDO_VALIDACAO" && ticket.status !== "FINALIZADO") {
         throw new OperationError("O pagamento só pode ser atualizado depois do término do serviço.");
       }
@@ -177,7 +202,7 @@ export async function markTicketPayment(_: ActionFeedback, form: FormData): Prom
       }
       await tx.ticketLog.create({
         data: {
-          ticketId: id, userId: user.id,
+          ticketId: id, userId: user.id, actorRole: user.role,
           action: paid ? "Pagamento confirmado" : "Pagamento voltou a pendente",
           details: paid ? "O pagamento do serviço foi confirmado." : "O pagamento do serviço foi marcado como pendente.",
         },
@@ -207,7 +232,7 @@ export async function addTicketNote(_: ActionFeedback, form: FormData): Promise<
       }
       if (internal && !managesTickets(user)) throw new OperationError("Apenas a equipe de gestão pode registrar notas internas.");
       await tx.ticketLog.create({
-        data: { ticketId: id, userId: user.id, action: internal ? "Nota interna" : "Atualização registrada", details: body, isInternal: internal },
+        data: { ticketId: id, userId: user.id, actorRole: user.role, action: internal ? "Nota interna" : "Atualização registrada", details: body, isInternal: internal },
       });
     });
     refreshTicket(id);
@@ -234,7 +259,7 @@ export async function addTicketMedia(_: ActionFeedback, form: FormData): Promise
       });
       await tx.ticketLog.create({
         data: {
-          ticketId: id.data, userId: user.id, action: "Anexos adicionados",
+          ticketId: id.data, userId: user.id, actorRole: user.role, action: "Anexos adicionados",
           details: `${media.length} arquivo(s) · ${mediaStages[stage.data]}`,
         },
       });

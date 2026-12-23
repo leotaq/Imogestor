@@ -1,15 +1,18 @@
 "use client";
 
+import { propertyCodeLabel } from "@/lib/property-code";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
+import { createInternal } from "@/app/ordens/interna";
+import { Participants } from "./order-participants";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Upload } from "lucide-react";
+import { ArrowRight, Upload, MapPin, UserRound } from "lucide-react";
 import type { Responsibility, TicketStatus } from "@/generated/prisma/enums";
 import { findProperties, addTicketMedia, addTicketNote, createTicket, markTicketPayment, transitionTicket, updateTriage } from "@/app/ordens/actions";
 import type { ActionFeedback } from "@/lib/ticket-write";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { categories, dateTime, mediaStages, slaHours, requesterTypes, responsibilities, statuses, urgencies } from "@/lib/tickets";
+import { categories, dateTime, mediaStages, type slaHours, requesterTypes, responsibilities, statusLabel, urgencies } from "@/lib/tickets";
 import { ContactSearch } from "@/components/contact-search";
 import type { ContactRow } from "@/lib/contacts";
 import { MediaField } from "@/components/media-field";
@@ -37,8 +40,12 @@ function fieldError(message?: string) {
   return message ? <span role="alert" className="text-xs text-destructive">{message}</span> : null;
 }
 
-export function NewOrderForm({ properties, canEditProperties, initialSearch, more, initialContact }: { initialContact?: ContactRow | null; initialSearch: string; more: boolean; properties: NovabaseProperty[]; canEditProperties: boolean }) {
-  const [state, action, pending] = useActionState(createTicket, {});
+export function NewOrderForm({ hours, managers, properties, canEditProperties, initialSearch, more, initialContact }: { hours:typeof slaHours; managers?:{id:string;name:string}[]; initialContact?: ContactRow | null; initialSearch: string; more: boolean; properties: NovabaseProperty[]; canEditProperties: boolean }) {
+  const [internal,setInternal]=useState(false);
+  const [normalState, normalAction, normalPending] = useActionState(createTicket, {});
+  const [internalState, internalAction, internalPending] = useActionState(createInternal, {});
+  const state=internal ? internalState : normalState;
+  const pending=normalPending || internalPending;
   const [blocked, setBlocked] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [catalog, setCatalog] = useState(properties);
@@ -65,7 +72,11 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
 
   return (
     <div className="space-y-5">
-      <section className="space-y-3 rounded-lg border p-4" aria-label="Selecionar imóvel">
+      {managers && <div className="grid grid-cols-2 gap-1 rounded-lg bg-secondary p-1 text-sm font-medium">
+        {["Inquilino ou proprietário","Ordem interna"].map((label,i)=><button key={label} type="button" disabled={pending} aria-pressed={internal===!!i}
+          onClick={()=>setInternal(!!i)} className="cursor-pointer rounded-md px-2 py-3 aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-xs">{label}</button>)}
+      </div>}
+      <section className="space-y-3 rounded-xl border bg-secondary/40 p-4" aria-label="Selecionar imóvel">
         <form onSubmit={async (event) => {
           event.preventDefault();
           if (searching || editingProperty !== false || pending) return;
@@ -80,9 +91,9 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
           } catch { setSearchError("Busca indisponível. Tente novamente."); }
           finally { setSearching(false); }
         }}>
-          <label className="text-sm font-semibold" htmlFor="imovel-busca">Buscar imóvel</label>
+          <label className="flex items-center gap-2 text-base font-semibold" htmlFor="imovel-busca"><MapPin className="size-5 text-primary" aria-hidden/>Buscar imóvel</label>
           <div className="mt-2 flex gap-2">
-            <Input className="min-w-0 flex-1" name="term" id="imovel-busca" maxLength={120} defaultValue={initialSearch} placeholder="Código SAMI ou endereço" />
+            <Input className="min-w-0 flex-1" name="term" id="imovel-busca" maxLength={120} defaultValue={initialSearch} placeholder="COD ou endereço" />
             <Button type="submit" variant="outline" disabled={pending || searching || editingProperty !== false}>{searching ? "Buscando…" : "Buscar"}</Button>
           </div>
           <p role="status" className="mt-2 text-xs text-muted-foreground">{searchError || (limited ? "Mostrando os primeiros " + catalog.length + " imóveis. Refine a busca." : !catalog.length ? "Nenhum imóvel encontrado." : catalog.length === 1 ? "Imóvel selecionado. Confira o endereço." : catalog.length + " imóveis encontrados.")}</p>
@@ -91,7 +102,7 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
           <select disabled={pending || searching || editingProperty !== false} id="ordem-imovel" className={fieldClass} aria-invalid={Boolean(errors.propertyId)} value={selectedPropertyId ?? ""}
             onChange={(event) => setValue("propertyId", event.target.value, { shouldValidate: true })}>
             <option value="">Selecione um imóvel</option>
-            {catalog.map(({ id, address, code }) => <option value={id} key={id}>{code} · {address}</option>)}
+            {catalog.map(({ id, address, code }) => <option value={id} key={id}>{propertyCodeLabel(code)} · {address}</option>)}
           </select>
           {fieldError(errors.propertyId && "Selecione um imóvel.")}
         </Field>
@@ -111,6 +122,11 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
       <form noValidate onSubmit={(event) => {
         if (blocked || pending || searching || editingProperty !== false) { event.preventDefault(); return; }
         const data = new FormData(event.currentTarget);
+        if (internal) {
+          event.preventDefault();
+          startTransition(()=>internalAction(data));
+          return;
+        }
         void handleSubmit(() => {
           setUploadError("");
           const files = data.getAll("files").filter((file) => file instanceof File && (file.name || file.size));
@@ -119,13 +135,22 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
             return;
           }
           if (!files.length) data.delete("files");
-          startTransition(() => action(data));
+          startTransition(() => normalAction(data));
         })(event);
       }} className="space-y-5">
       <input type="hidden" {...register("propertyId")} />
-      <section className="space-y-4 rounded-lg border p-4" aria-label="Dados do inquilino ou proprietário">
+      {internal ? <section className="space-y-4 rounded-xl border bg-secondary/40 p-4">
+        <Field id="gestor-destino" label="Gestor patrimonial responsável pela triagem">
+          <select name="managerId" id="gestor-destino" className={fieldClass} required defaultValue="">
+            <option value="">Selecione o gestor</option>
+            {managers?.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+          <p className="text-xs text-muted-foreground">A ordem ficará em Novo chamado até a análise do gestor escolhido.</p>
+        </Field>
+        <Participants/>
+      </section> : <section className="space-y-4 rounded-xl border bg-secondary/40 p-4" aria-label="Dados do inquilino ou proprietário">
         <div>
-          <h2 className="text-base font-semibold">Quem está solicitando?</h2>
+          <h2 className="flex items-center gap-2 text-base font-semibold"><UserRound className="size-5 text-primary" aria-hidden/>Quem está solicitando?</h2>
           <p className="mt-1 text-sm text-muted-foreground">{contactId ? "Contato selecionado. Confira o vínculo e o WhatsApp." : "Ao abrir a ordem, o contato será salvo em Pessoas para uso futuro."}</p>
         </div>
         <input type="hidden" {...register("contactId")} />
@@ -148,7 +173,7 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
             {fieldError(errors.requesterContact && "Informe um número com DDD.")}
           </Field>
         </div>
-      </section>
+      </section>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Categoria" id="ordem-categoria">
           <select id="ordem-categoria" className={fieldClass} aria-invalid={Boolean(errors.category)} {...register("category")}>
@@ -158,7 +183,7 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
         </Field>
         <Field label="Urgência" id="ordem-urgencia">
           <select id="ordem-urgencia" className={fieldClass} {...register("urgency")}><Options labels={urgencies} /></select>
-          <span className="text-xs text-muted-foreground">Prazo de atendimento de {slaHours[urgency]} horas a partir da abertura.</span>
+          <span className="text-xs text-muted-foreground">Prazo de atendimento de {hours[urgency]} horas a partir da abertura.</span>
         </Field>
       </div>
       <Field label="Descrição do problema" id="ordem-descricao">
@@ -171,14 +196,14 @@ export function NewOrderForm({ properties, canEditProperties, initialSearch, mor
       {uploadError && <Feedback state={{ error: uploadError }} />}
       <Feedback state={state} />
       <Button type="submit" className="h-11 w-full sm:w-auto sm:px-5" disabled={blocked || pending || searching || editingProperty !== false}>
-        {pending ? "Abrindo ordem…" : "Abrir ordem de serviço"} <ArrowRight aria-hidden="true" />
+        {pending ? "Abrindo ordem…" : internal ? "Encaminhar para triagem" : "Abrir ordem de serviço"} <ArrowRight aria-hidden="true" />
       </Button>
       </form>
     </div>
   );
 }
 
-export function StatusForm({ id, from, destinations }: { id: string; from: TicketStatus; destinations: TicketStatus[] }) {
+export function StatusForm({ id, from, destinations, covered }: { covered?:boolean; id: string; from: TicketStatus; destinations: TicketStatus[] }) {
   const [to, setTo] = useState("");
   const [state, action, pending] = useActionState(transitionTicket, {});
   return (
@@ -188,7 +213,7 @@ export function StatusForm({ id, from, destinations }: { id: string; from: Ticke
       <Field label="Novo status" id="ordem-status">
         <select id="ordem-status" name="to" required value={to} onChange={(event) => setTo(event.target.value)} className={fieldClass}>
           <option value="">Selecione o status</option>
-          {destinations.map((status) => <option key={status} value={status}>{statuses[status]}</option>)}
+          {destinations.map((status) => <option key={status} value={status}>{statusLabel({status,covered,ownerCompleted:false,paid:false})}</option>)}
         </select>
       </Field>
       {to === "CANCELADO" && <Field label="Motivo do cancelamento" id="ordem-cancelamento">

@@ -1,11 +1,15 @@
 "use server";
 
+import { roleScope } from "@/lib/roles";
+
+import { internalOrders } from "@/lib/internal-orders";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/access";
 import { getDatabase } from "@/lib/db";
 import { contactFields, contactFilter, contactInput, nameKey, resolveContact } from "@/lib/contacts";
-import { internalRoles, managementRoles } from "@/lib/roles";
+import { TicketCategory } from "@/generated/prisma/enums";
+import { assignmentRoles, internalRoles, managementRoles } from "@/lib/roles";
 import { actionError, lockedTicket, OperationError, refreshTicket, type ActionFeedback } from "@/lib/ticket-write";
 import { ticketId } from "@/lib/ticket-validation";
 
@@ -42,13 +46,14 @@ export async function saveContact(_: ActionFeedback, form: FormData): Promise<Ac
       const contact = await resolveContact(tx, values);
       if (ticket) {
         const order = await lockedTicket(tx, user, ticket);
+        if ((await internalOrders([ticket],tx)).has(ticket)) throw new OperationError("Use os participantes da ordem interna.");
         if (order.requesterType && order.requesterType !== contact.kind) throw new OperationError("Confira o vínculo informado na ordem.");
         if (order.contactId) throw new OperationError("Esta ordem já tem um contato vinculado.");
         await tx.ticket.update({ where: { id: ticket }, data: {
           contactId: contact.id, requesterName: order.requesterName ?? contact.name,
           requesterContact: order.requesterContact ?? contact.phone, requesterType: order.requesterType ?? contact.kind,
         } });
-        await tx.ticketLog.create({ data: { ticketId: ticket, userId: user.id, isInternal: true,
+        await tx.ticketLog.create({ data: { ticketId: ticket, userId: user.id, actorRole: user.role, isInternal: true,
           action: "Contato vinculado", details: "Contato adicionado ao cadastro de pessoas." } });
       }
     });
@@ -60,4 +65,18 @@ export async function saveContact(_: ActionFeedback, form: FormData): Promise<Ac
   revalidatePath("/ordens/nova");
   if (ticket) refreshTicket(ticket);
   return { success: id ? "Contato atualizado." : "Contato salvo no cadastro de pessoas." };
+}
+
+export async function updateSpecialties(_: ActionFeedback, form: FormData): Promise<ActionFeedback> {
+  await requireUser(assignmentRoles);
+  const parsed = z.object({ id: ticketId, specialties: z.array(z.enum(TicketCategory)).max(6) })
+    .safeParse({ id: form.get("id"), specialties: form.getAll("specialties") });
+  if (!parsed.success) return { error: "Confira as especialidades selecionadas." };
+  const { count } = await getDatabase().user.updateMany({
+    where: { id: parsed.data.id, ...roleScope(["PRESTADOR"]), active: true },
+    data: { specialties: [...new Set(parsed.data.specialties)] },
+  });
+  if (!count) return { error: "Prestador indisponível." };
+  revalidatePath("/pessoas");
+  return { success: "Especialidades atualizadas." };
 }

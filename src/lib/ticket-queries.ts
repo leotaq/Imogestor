@@ -1,5 +1,8 @@
+import { propertySearchTerm } from "./property-code";
+import { warrantyClaims } from "@/lib/warranty";
 import type { Prisma } from "@/generated/prisma/client";
-import { internalRoles } from "@/lib/roles";
+import { assignmentRoles, internalRoles } from "@/lib/roles";
+import { repairsReady } from "./owner-repair";
 import { getDatabase } from "@/lib/db";
 import { type Actor, ticketScope, ticketStatusFilter, managesTickets, ticketLogScope, ticketMediaScope } from "@/lib/ticket-policy";
 import { closedStatuses, saoPauloParts, saoPauloDateInput, parseSaoPauloDate } from "@/lib/tickets";
@@ -8,7 +11,7 @@ import type { z } from "zod";
 import { accountIdentity, getAccountNames, getNovabaseProperties, searchNovabaseProperties, type NovabaseProperty } from "@/lib/novabase-catalog";
 
 export const ticketSummary = {
-  id: true, protocol: true, status: true, category: true, urgency: true,
+  id: true, protocol: true, status: true, paymentPaidAt: true, category: true, urgency: true,
   description: true, slaDeadline: true, createdAt: true,
   scheduledStartAt: true, scheduledEndAt: true,
   sourcePropertyId: true,
@@ -16,7 +19,8 @@ export const ticketSummary = {
 } satisfies Prisma.TicketSelect;
 
 type TicketRow = Prisma.TicketGetPayload<{ select: typeof ticketSummary }>;
-export type TicketSummary = Omit<TicketRow, "sourcePropertyId" | "property"> & {
+export type TicketSummary = { covered?:boolean; internal?:boolean; managerName?: string; warrantyPending?: boolean } & Omit<TicketRow, "sourcePropertyId" | "property" | "paymentPaidAt"> & {
+  paid: boolean; ownerCompleted: boolean;
   property: { code: string; title: string };
 };
 
@@ -38,7 +42,14 @@ export async function hydrateTickets<T extends TicketRow>(tickets: T[]) {
   const ids = [...new Set(tickets.flatMap(({ sourcePropertyId }) => sourcePropertyId ? [sourcePropertyId] : []))];
   const properties = await getNovabaseProperties(ids);
   const source = sourcePropertiesById(properties);
-  return tickets.map(({ sourcePropertyId, property, ...ticket }) => ({
+  const finished = tickets.filter(t => t.status === "FINALIZADO").map(t => t.id);
+  const repairs = finished.length && await repairsReady() ? await getDatabase().ownerRepair.findMany({
+    where: { ticketId: { in: finished }, phase: "done" }, select: { ticketId: true },
+  }) : [];
+  const claims=await warrantyClaims(tickets.map(t=>t.id));
+  const completed = new Set(repairs.map(r => r.ticketId));
+  return tickets.map(({ sourcePropertyId, property, paymentPaidAt, ...ticket }) => ({
+    covered:claims.has(ticket.id), ownerCompleted: completed.has(ticket.id), paid: !!paymentPaidAt,
     ...ticket, property: property ?? resolveProperty(sourcePropertyId ? source.get(sourcePropertyId) : undefined),
   }));
 }
@@ -54,12 +65,15 @@ export async function buildTicketFilter(user: Actor, filters: z.infer<typeof tic
 
   return {
     category, urgency,
+    ...(assignmentRoles.includes(user.role) && filters.gestor ? {
+      assignment: filters.gestor === "sem" ? null : { managerId: user.id },
+    } : {}),
     AND: [ticketScope(user, filters.escopo === "minhas"),
       ...(filters.contato && internalRoles.includes(user.role) ? [{ contactId: filters.contato }] : []),
       ...(filters.fila ? [queueConditions(new Date())[filters.fila]] : []),
       ...(filters.dia ? [createdOn(parseSaoPauloDate(filters.dia)!)] : []), ...(status ? [ticketStatusFilter(user, status)] : []), ...(q ? [{ OR: [
       { protocol: contains }, { description: contains }, { property: { title: contains } },
-      { property: { code: contains } },
+      { property: { code: { ...contains, contains: propertySearchTerm(q) } } },
       { sourcePropertyId: { in: propertyIds } },
     ] }] : [])],
   };
@@ -131,7 +145,7 @@ export async function getTicket(user: Actor, id: string) {
       contactId: managesTickets(user),
       requesterType: true,
       scheduledAt: true, scheduledStartAt: true, scheduledEndAt: true,
-      paymentPayer: true, paymentDocument: true, paymentPaidAt: true, finalizedAt: true,
+      paymentPayer: true, paymentDocument: true, finalizedAt: true,
       requesterContact: managesTickets(user) || user.role === "ATENDENTE",
       approvalRecipient: managesTickets(user),
       property: { select: { code: true, title: true, address: true, city: true, state: true } },
