@@ -27,6 +27,9 @@ try {
  const [{id:propertyId}]=await tx.$queryRaw`SELECT id FROM public.properties LIMIT 1`;
  const create=(type,relatedId="")=>createInspection(tx,manager,requestSchema.parse({propertyId,type,relatedId,keyPickup:"Portaria",accessContact:"Contato fictício",priority:true,inspectorId:inspector.id}));
  const change=(row,a,intent,fields={})=>changeInspection(tx,a,changeSchema.parse({id:row.id,revision:String(row.revision),intent,...fields}));
+ const {agendaEntries}=require("../src/lib/agenda-query.ts");
+ const {calendarRange}=require("../src/lib/agenda.ts");
+ const cards=async id=>(await agendaEntries(admin,calendarRange("dia","",day),new Date())).filter(e=>e.href==="/vistorias/"+id);
  const slot={day,from:"00:00",to:"01:00"};
  const standalone=await create("REVISTORIA");
  assert.equal(standalone.relatedId,null);
@@ -47,7 +50,10 @@ try {
  assert.ok((await act(admin,"release")).success);
  await assert.rejects(change(row,other,"schedule",slot),/indisponível/);
  await assert.rejects(change(row,manager,"schedule",{...slot,to:"00:00"}),/horários/);
+ await tx.inspection.update({where:{id},data:{desiredBy:require("../src/lib/tickets.ts").parseSaoPauloDate(day)}});
+ assert.equal((await cards(id)).length,1);
  row=await change(row,inspector,"schedule",slot);
+ assert.deepEqual((await cards(id)).map(e=>e.time),["00:00 – 01:00"]);
  assert.ok((await act(admin,"prepare")).error);
  const collision=await create("CONHECIMENTO");
  await assert.rejects(change(collision,manager,"schedule",slot),/horário/);

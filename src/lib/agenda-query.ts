@@ -41,7 +41,10 @@ export async function agendaEntries(user: Actor, range: Range, now: Date) {
               inspectionScope(user),
               {
                 status: { not: "CANCELADA" },
-                OR: [{ scheduledStart: bounds }, { desiredBy: bounds }],
+                OR: [
+                  { scheduledStart: bounds },
+                  { scheduledStart: null, desiredBy: bounds },
+                ],
               },
             ],
           },
@@ -241,7 +244,7 @@ export async function agendaEntries(user: Actor, range: Range, now: Date) {
           (v.scheduledEnd ? " – " + clock.format(v.scheduledEnd) : ""),
         v.scheduledEnd,
       );
-    if (v.desiredBy && !limits.has(v.id) && !done)
+    else if (v.desiredBy && !limits.has(v.id) && !done)
       put(base, "Prazo · " + inspectionTypes[v.type], day(v.desiredBy), false);
   }
   for (const o of orders) {
