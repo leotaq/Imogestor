@@ -9,7 +9,7 @@ O Imogestor organiza os pedidos e a agenda. A equipe realiza e documenta a visto
 ## Rotina da equipe
 
 1. A gestora abre **Nova solicitação**, escolhe o imóvel e o tipo, indica prioridade, retirada das chaves, contato e observações de acesso. Pode atribuir o vistoriador na abertura ou depois.
-2. Escolha ocupação, desocupação, revistoria, fotográfica ou conhecimento do imóvel. Para revistoria, indique uma solicitação anterior finalizada ou uma referência externa.
+2. Escolha ocupação, desocupação, revistoria, fotográfica ou conhecimento do imóvel. Na revistoria, o vínculo com uma vistoria finalizada do mesmo imóvel é opcional.
 3. A gestão ou o vistoriador responsável registra data, início e término. Consulte a agenda por vistoriador. O sistema impede horários sobrepostos para a mesma pessoa.
 4. Se a visita não puder ocorrer, peça reagendamento e informe o motivo. O horário fica livre e o pedido aguarda nova data. A gestão pode trocar o responsável ou cancelar o pedido.
 5. Após realizar a vistoria no SAMI, o responsável seleciona **Informar realização no SAMI**. A ação fica disponível a partir do início agendado. A solicitação passa a **Realizada**.

@@ -79,7 +79,6 @@ export default async function InspectionDetail({params}:{params:Promise<{id:stri
             <dd className="whitespace-pre-wrap font-medium">{value}</dd>
           </div>)}
           {manager && row.related && <div><dt className="text-muted-foreground">Vistoria anterior</dt><dd><Link className="text-primary underline" href={"/vistorias/"+row.related.id}>{row.related.protocol}</Link></dd></div>}
-          {row.reference && <div><dt className="text-muted-foreground">Referência externa</dt><dd>{row.reference}</dd></div>}
         </dl>
       </section>
       <aside key={row.revision} className={card+" xl:col-start-2 xl:row-span-2 xl:row-start-1"}>

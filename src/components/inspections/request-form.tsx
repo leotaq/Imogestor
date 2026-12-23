@@ -82,11 +82,10 @@ export function InspectionRequestForm({inspectors,initialProperty,today}:{inspec
         {property&&type==="OCUPACAO"&&contracts.length>0&&<label className={field}>Contrato do imóvel
         <select name="contractId" className={control+" w-full"} value={contract} onChange={e=>select(e.target.value)}><option value="">Sem vínculo</option>{contracts.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select>
         {contracts.find(c=>c.id===contract)?.label}{deadline&&deadline<today&&" · Prazo vencido"}</label>}
-        {type==="REVISTORIA" && <div key={property?.id} className="grid gap-3 rounded-lg bg-secondary/60 p-3">
-          <label className={field}>Vistoria anterior<select name="relatedId" className={control} defaultValue="">
-            <option value="">Referência externa</option>{previous.map(p=><option key={p.id} value={p.id}>{p.protocol} · {inspectionTypes[p.type]}</option>)}
+        {type==="REVISTORIA" && previous.length>0 && <div key={property?.id} className="grid gap-3 rounded-lg bg-secondary/60 p-3">
+          <label className={field}>Vistoria anterior (opcional)<select name="relatedId" className={control} defaultValue="">
+            <option value="">Sem vínculo</option>{previous.map(p=><option key={p.id} value={p.id}>{p.protocol} · {inspectionTypes[p.type]}</option>)}
           </select></label>
-          <label className={field}>Referência externa ou observação<Input name="reference" maxLength={300} placeholder="Protocolo anterior, se estiver fora do sistema"/></label>
         </div>}
         <label className={field}>Orientações da vistoria<textarea name="instructions" maxLength={2000} rows={2} className={notes} placeholder="O que o vistoriador precisa saber?"/></label>
       </section>

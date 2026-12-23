@@ -28,7 +28,9 @@ try {
  const create=(type,relatedId="")=>createInspection(tx,manager,requestSchema.parse({propertyId,type,relatedId,keyPickup:"Portaria",accessContact:"Contato fictício",priority:true,inspectorId:inspector.id}));
  const change=(row,a,intent,fields={})=>changeInspection(tx,a,changeSchema.parse({id:row.id,revision:String(row.revision),intent,...fields}));
  const slot={day,from:"00:00",to:"01:00"};
- await assert.rejects(create("REVISTORIA"),/anterior/);
+ const standalone=await create("REVISTORIA");
+ assert.equal(standalone.relatedId,null);
+ assert.equal(standalone.reference,"");
  let first;
  for(const type of inspectionTypeValues){
  let row=await create(type,type==="REVISTORIA"?first:"");

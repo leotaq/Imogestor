@@ -63,7 +63,7 @@ export async function createInspection(tx:Tx,actor:Actor,input:z.infer<typeof re
   const row=await tx.inspection.create({data:{
     protocol:"VI-"+year+"-"+String(seq.value).padStart(4,"0"),propertyId:input.propertyId,type:input.type,
     requesterId:actor.id,requesterRole:actor.role,inspectorId:input.inspectorId||null,
-    relatedId:input.relatedId||null,reference:input.reference,instructions:input.instructions,accessNotes:input.accessNotes,
+    relatedId:input.relatedId||null,instructions:input.instructions,accessNotes:input.accessNotes,
     desiredBy:input.desiredBy?parseSaoPauloDate(input.desiredBy):null,
     keyPickup:input.keyPickup,accessContact:input.accessContact,priority:input.priority,
   }});

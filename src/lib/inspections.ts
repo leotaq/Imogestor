@@ -16,15 +16,13 @@ export const requestSchema=z.object({
   propertyId:z.uuid(), type:z.enum(inspectionTypeValues),
   inspectorId:z.string().trim().max(100).default(""),
   relatedId:z.union([z.uuid(),z.literal("")]).default(""),
-  reference:z.string().trim().max(300).default(""),
   instructions:z.string().trim().max(2000).default(""),
   accessNotes:z.string().trim().max(1000).default(""),
   desiredBy:z.string().default(""), keyPickup:z.string().trim().max(250).default(""), accessContact:z.string().trim().max(200).default(""), priority:z.boolean().default(false),
 });
 export function checkRequest(input:z.infer<typeof requestSchema>,today:string) {
   if(input.desiredBy && (!parseSaoPauloDate(input.desiredBy) || input.desiredBy<today)) return "Informe um prazo válido a partir de hoje.";
-  if(input.type==="REVISTORIA" && !input.relatedId && !input.reference) return "Vincule a vistoria anterior ou informe a referência externa.";
-  if(input.type!=="REVISTORIA" && (input.relatedId || input.reference)) return "A referência anterior é usada apenas na revistoria.";
+  if(input.type!=="REVISTORIA" && input.relatedId) return "Somente revistorias podem ser vinculadas a uma vistoria anterior.";
 
 }
 export function scheduleWindow(day:string,from:string,to:string,now=new Date()) {
